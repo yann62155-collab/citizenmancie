@@ -1,0 +1,28 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "citizencompetences"
+version = "1.1.0"
+displayName = "Citizen Compétences"
+authors = "Ishawakiii"
+description = '''
+Compétences du serveur RP Citizen : les joueurs gagnent des points (botanique, minage, chasse…, missions)
+et améliorent Vie, Force, Mana, Endurance, Vitesse ou tentent leur Chance. Touche O : points, améliorations, missions et progression.
+Tout se règle à chaud depuis le site d'administration (port 30024).
+'''
+
+[[dependencies.citizencompetences]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.215,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.citizencompetences]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"

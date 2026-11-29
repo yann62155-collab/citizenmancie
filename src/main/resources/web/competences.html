@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citizen — Compétences</title>
+<style>
+  :root { --noir:#14100c; --bois:#221a12; --carte:#2b2118; --or:#c9a227; --or2:#e6c76a; --rouge:#7a1a12; --rouge2:#a3271b;
+          --parch:#e8d9b5; --encre:#3b2a1a; --gris:#9a8f7a; --vert:#5c8a3a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(circle at top,#2a1f15,#0c0907 70%); color:var(--parch); font-family:Georgia,"Times New Roman",serif; min-height:100vh; }
+  header { padding:18px 24px; border-bottom:2px solid var(--or); background:linear-gradient(#1c150f,#120d09); display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:26px; color:var(--or2); letter-spacing:2px; font-variant:small-caps; }
+  header .sub { color:var(--gris); font-style:italic; }
+  header .spacer { flex:1; }
+  nav { display:flex; gap:4px; padding:0 24px; background:#120d09; border-bottom:1px solid #3a2c1d; flex-wrap:wrap; }
+  nav button { background:none; border:none; color:var(--gris); padding:12px 16px; font:inherit; font-size:15px; cursor:pointer; border-bottom:3px solid transparent; }
+  nav button.on { color:var(--or2); border-bottom-color:var(--rouge2); }
+  main { max-width:1150px; margin:0 auto; padding:22px; }
+  .card { background:linear-gradient(var(--carte),#231b13); border:1px solid #4a3822; border-radius:6px; padding:16px 18px; margin-bottom:16px; box-shadow:0 4px 18px #0008; }
+  .card h2 { margin:0 0 10px; font-size:19px; color:var(--or2); font-variant:small-caps; letter-spacing:1px; display:flex; align-items:center; gap:10px; }
+  .card h3 { margin:14px 0 6px; font-size:15px; color:var(--or); }
+  label { display:inline-flex; flex-direction:column; gap:3px; font-size:12px; color:var(--gris); margin:4px 10px 4px 0; vertical-align:top; }
+  input, select, textarea { background:#120d09; color:var(--parch); border:1px solid #5a4529; border-radius:4px; padding:6px 8px; font:inherit; font-size:14px; }
+  input:focus, select:focus, textarea:focus { outline:1px solid var(--or); }
+  input[type=number] { width:90px; }
+  input[type=color] { padding:0; width:48px; height:32px; }
+  input[type=checkbox] { width:18px; height:18px; accent-color:var(--rouge2); }
+  .check { flex-direction:row; align-items:center; gap:6px; color:var(--parch); font-size:14px; }
+  button.b { background:linear-gradient(#8a2218,#5e140d); color:#f5e6c0; border:1px solid var(--or); border-radius:4px; padding:7px 14px; font:inherit; cursor:pointer; }
+  button.b:hover { filter:brightness(1.2); }
+  button.g { background:#1c150f; color:var(--or2); border:1px solid #5a4529; border-radius:4px; padding:6px 12px; font:inherit; cursor:pointer; }
+  button.g:hover { border-color:var(--or); }
+  button.x { background:none; border:none; color:#c55; cursor:pointer; font-size:18px; }
+  .save { position:sticky; bottom:0; background:#120d09ee; border-top:2px solid var(--or); padding:12px 22px; display:flex; gap:12px; align-items:center; justify-content:center; }
+  .save .b { font-size:16px; padding:10px 26px; }
+  .regle { border:1px dashed #5a4529; border-radius:5px; padding:8px 10px; margin:8px 0; background:#1a140e; }
+  .cibles { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+  .tag { background:#3a2c1d; border:1px solid #6a5232; border-radius:12px; padding:2px 6px 2px 10px; font-size:13px; display:inline-flex; align-items:center; gap:4px; }
+  .tag button { background:none; border:none; color:#d77; cursor:pointer; font-size:14px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--or); font-weight:normal; border-bottom:1px solid var(--or); padding:6px; font-variant:small-caps; }
+  td { padding:6px; border-bottom:1px solid #3a2c1d; vertical-align:middle; }
+  tr:hover td { background:#ffffff08; }
+  .on-line { color:var(--vert); } .off-line { color:var(--gris); }
+  .muted { color:var(--gris); font-size:13px; }
+  .pts { color:var(--or2); font-weight:bold; }
+  #login { max-width:380px; margin:12vh auto; text-align:center; }
+  #login input { width:100%; margin:12px 0; font-size:16px; padding:10px; }
+  #toast { position:fixed; right:20px; top:20px; padding:12px 18px; border-radius:5px; border:1px solid var(--or); background:#1c150f; display:none; z-index:9; max-width:380px; }
+  #toast.err { border-color:#c33; color:#f99; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:14px; }
+  .hidden { display:none !important; }
+  dialog { background:var(--carte); color:var(--parch); border:1px solid var(--or); border-radius:6px; max-width:560px; width:92%; }
+  dialog::backdrop { background:#000a; }
+  .hist { max-height:240px; overflow:auto; font-size:13px; color:var(--gris); margin:8px 0; padding-left:18px; }
+</style>
+</head>
+<body>
+<div id="toast"></div>
+
+<section id="login" class="card">
+  <h2 style="justify-content:center">⚜ Compétences du Royaume ⚜</h2>
+  <p class="muted">Accès réservé à l'administration de Citizen.</p>
+  <input type="password" id="pass" placeholder="Mot de passe" autofocus>
+  <button class="b" id="btnLogin" style="width:100%">Entrer</button>
+</section>
+
+<div id="app" class="hidden">
+<header>
+  <h1>⚜ Compétences</h1><span class="sub">Registre des talents du royaume de Citizen</span>
+  <span class="spacer"></span>
+  <span class="muted" id="enligne"></span>
+  <button class="g" id="btnLogout">Se déconnecter</button>
+</header>
+<nav id="tabs">
+  <button data-t="categories" class="on">Catégories de gains</button>
+  <button data-t="ameliorations">Améliorations</button>
+  <button data-t="missions">Missions</button>
+  <button data-t="joueurs">Joueurs</button>
+  <button data-t="reglages">Réglages</button>
+</nav>
+<main>
+  <section id="t-categories">
+    <div class="card"><p class="muted" style="margin:0">Une catégorie (ex. <b>Botanique</b>) contient des règles : <i>« toutes les 10 fleurs = 1 point »</i> ou en <b>paliers</b> : <i>« 100 / 500 / 1000 blés récoltés = 1 point à chaque palier »</i>.
+      Une cible peut être un bloc / objet / créature (<code>minecraft:poppy</code>), un tag (<code>#minecraft:small_flowers</code>) ou <code>*</code> pour tout.
+      Tout est appliqué en jeu dès que vous cliquez sur <b>Enregistrer</b>, sans redémarrer.</p></div>
+    <div id="cats"></div>
+    <button class="g" id="addCat">＋ Nouvelle catégorie</button>
+  </section>
+
+  <section id="t-ameliorations" class="hidden">
+    <div class="card"><p class="muted" style="margin:0">Coût d'un niveau = <b>coût de base + coût par niveau × niveau actuel</b>.
+      Vie : points de vie par niveau (2 = 1 cœur). Force : dégâts. Mana : % de recharge des sorts de mancie en moins (max 75 %).
+      Endurance : % de faim en moins (max 75 %). Vitesse : % de vitesse en plus (max 50 %).</p></div>
+    <div class="grid" id="stats"></div>
+    <div class="card" id="chance"></div>
+  </section>
+
+  <section id="t-missions" class="hidden">
+    <div class="card"><p class="muted" style="margin:0">Les joueurs voient toutes ces missions dans leur panneau (touche O, onglet Missions). Créez les missions et leurs récompenses, enregistrez, puis validez-les pour un ou plusieurs joueurs
+      depuis l'onglet <b>Joueurs</b> ou ici. Un joueur hors ligne reçoit ses points tout de suite et un message à sa prochaine connexion.</p></div>
+    <div id="missions"></div>
+    <button class="g" id="addMission">＋ Nouvelle mission</button>
+    <div class="card" style="margin-top:16px">
+      <h2>Valider une mission</h2>
+      <label>Mission<select id="mSel"></select></label>
+      <label>Joueurs (Ctrl + clic pour en choisir plusieurs)<select id="mJoueurs" multiple size="6" style="min-width:240px"></select></label>
+      <div><button class="b" id="btnMission">Valider la mission</button></div>
+    </div>
+  </section>
+
+  <section id="t-joueurs" class="hidden">
+    <div class="card">
+      <h2>Joueurs <input id="filtre" placeholder="Rechercher…" style="margin-left:auto;font-size:13px"></h2>
+      <table><thead><tr><th>Joueur</th><th>Points</th><th>Total gagné</th><th>Vie</th><th>Force</th><th>Mana</th><th>Endurance</th><th>Vitesse</th><th></th></tr></thead>
+      <tbody id="jt"></tbody></table>
+      <p class="muted">Un joueur apparaît ici après sa première connexion avec le mod.</p>
+    </div>
+  </section>
+
+  <section id="t-reglages" class="hidden">
+    <div class="card" id="reglages"></div>
+    <div class="card">
+      <h2>Mot de passe du site</h2>
+      <label>Mot de passe actuel<input type="password" id="pOld"></label>
+      <label>Nouveau mot de passe<input type="password" id="pNew"></label>
+      <div><button class="b" id="btnPass">Changer</button></div>
+    </div>
+  </section>
+</main>
+<div class="save" id="saveBar"><span class="muted" id="dirty"></span><button class="b" id="btnSave">💾 Enregistrer et appliquer en jeu</button></div>
+</div>
+
+<dialog id="dlg"></dialog>
+
+<datalist id="dl-casser"></datalist><datalist id="dl-tuer"></datalist><datalist id="dl-item"></datalist>
+
+<script>
+const STATS = ["vie","force","mana","endurance","vitesse"];
+const TYPES = {casser:"Casser / récolter un bloc", planter:"Planter (cultures, blocs posés)", tuer:"Tuer une créature", crafter:"Fabriquer un objet", fondre:"Cuire / fondre (four)", pecher:"Pêcher", elever:"Faire naître un animal"};
+const UNITE = {vie:"PV / niveau (2 = 1 cœur)", force:"dégâts / niveau", mana:"% recharge en moins / niveau", endurance:"% faim en moins / niveau", vitesse:"% vitesse / niveau"};
+let cfg = null, joueurs = [], dirty = false;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(msg, err) { const t = $("#toast"); t.textContent = msg; t.className = err ? "err" : ""; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 3500); }
+function setDirty(v = true) { dirty = v; $("#dirty").textContent = v ? "Modifications non enregistrées" : ""; }
+
+async function api(route, body) {
+  const r = await fetch("/api/" + route, body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  let data = {}; try { data = await r.json(); } catch (e) {}
+  if (r.status === 401) { showLogin(); throw new Error("Connexion requise"); }
+  if (!r.ok || data.erreur) throw new Error(data.erreur || ("Erreur " + r.status));
+  return data;
+}
+
+function showLogin() { $("#login").classList.remove("hidden"); $("#app").classList.add("hidden"); }
+async function login() {
+  try { await api("login", {motDePasse: $("#pass").value}); $("#pass").value = ""; await load(); }
+  catch (e) { toast(e.message, true); }
+}
+$("#btnLogin").onclick = login;
+$("#pass").onkeydown = e => { if (e.key === "Enter") login(); };
+$("#btnLogout").onclick = async () => { try { await api("logout", {}); } catch (e) {} showLogin(); };
+
+async function load(keepCfg) {
+  const st = await api("etat");
+  if (!keepCfg || !cfg) cfg = st.config;
+  joueurs = st.joueurs.sort((a, b) => (b.enLigne - a.enLigne) || a.nom.localeCompare(b.nom));
+  $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
+  $("#enligne").textContent = joueurs.filter(j => j.enLigne).length + " joueur(s) en ligne";
+  if (!keepCfg) setDirty(false);
+  render();
+  loadRegistres();
+}
+
+let registres = null;
+async function loadRegistres() {
+  if (registres) return;
+  try {
+    registres = await api("registres");
+    const fill = (id, arr) => $("#" + id).innerHTML = arr.map(v => `<option value="${esc(v)}">`).join("");
+    fill("dl-casser", ["*", ...registres.tagsBlocs, ...registres.blocs]);
+    fill("dl-tuer", ["*", ...registres.tagsEntites, ...registres.entites]);
+    fill("dl-item", ["*", ...registres.tagsObjets, ...registres.objets]);
+  } catch (e) {}
+}
+const dlFor = t => (t === "casser" || t === "planter") ? "dl-casser" : (t === "tuer" || t === "elever") ? "dl-tuer" : "dl-item";
+
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "t-" + b.dataset.t));
+  $("#saveBar").classList.toggle("hidden", b.dataset.t === "joueurs");
+  if (b.dataset.t === "joueurs") load(true).catch(e => toast(e.message, true));
+});
+
+function render() { renderCats(); renderStats(); renderMissions(); renderJoueurs(); renderReglages(); }
+
+// ---------------------------------------------------------------- catégories
+function renderCats() {
+  $("#cats").innerHTML = cfg.categories.map((c, ci) => `
+    <div class="card" style="border-left:4px solid ${esc(c.couleur)}">
+      <h2><input value="${esc(c.nom)}" data-c="${ci}" data-k="nom" style="font-size:17px;color:var(--or2)">
+        <input type="color" value="${esc(c.couleur)}" data-c="${ci}" data-k="couleur">
+        <label class="check"><input type="checkbox" ${c.actif ? "checked" : ""} data-c="${ci}" data-k="actif"> active</label>
+        <span style="flex:1"></span><button class="x" title="Supprimer la catégorie" data-delcat="${ci}">🗑</button></h2>
+      <label>Plafond de points par jour (0 = illimité)<input type="number" min="0" value="${c.plafondJournalier}" data-c="${ci}" data-k="plafondJournalier"></label>
+      ${c.regles.map((r, ri) => `
+        <div class="regle">
+          <label style="min-width:220px">Nom de la règle<input value="${esc(r.nom || "")}" placeholder="ex. Récolte de blé" data-c="${ci}" data-r="${ri}" data-k="nom"></label>
+          <label>Action<select data-c="${ci}" data-r="${ri}" data-k="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${r.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+          <label>Mode<select data-c="${ci}" data-r="${ri}" data-mode="1">
+            <option value="rep" ${(r.paliers || []).length ? "" : "selected"}>Toutes les X actions</option>
+            <option value="pal" ${(r.paliers || []).length ? "selected" : ""}>Paliers (100 / 500 / 1000…)</option></select></label>
+          ${(r.paliers || []).length
+            ? `<label>Paliers (total atteint)<input value="${esc(r.paliers.join(" / "))}" data-c="${ci}" data-r="${ri}" data-pal="1" style="width:170px"></label>
+               <label>points à chaque palier<input type="number" min="0" value="${r.points}" data-c="${ci}" data-r="${ri}" data-k="points"></label>`
+            : `<label>Toutes les<input type="number" min="1" value="${r.quantite}" data-c="${ci}" data-r="${ri}" data-k="quantite"></label>
+               <label>actions, gagner<input type="number" min="0" value="${r.points}" data-c="${ci}" data-r="${ri}" data-k="points"></label>
+               <label>&nbsp;<span style="color:var(--parch);padding-top:6px">point(s)</span></label>`}
+          <button class="x" style="float:right" title="Supprimer la règle" data-delr="${ci}:${ri}">✕</button>
+          <div class="cibles">${r.cibles.map((t, ti) => `<span class="tag">${esc(t)}<button data-delt="${ci}:${ri}:${ti}">×</button></span>`).join("") || '<span class="muted">Aucune cible : ajoutez-en une ↓</span>'}</div>
+          <input list="${dlFor(r.type)}" placeholder="Ajouter une cible (Entrée) : minecraft:wheat, #minecraft:small_flowers, *" style="width:100%" data-addt="${ci}:${ri}">
+        </div>`).join("")}
+      <button class="g" data-addr="${ci}">＋ Ajouter une règle</button>
+    </div>`).join("") || '<p class="muted">Aucune catégorie.</p>';
+}
+
+$("#cats").addEventListener("input", e => {
+  const el = e.target, ci = el.dataset.c;
+  if (ci !== undefined && el.dataset.pal) {
+    cfg.categories[ci].regles[el.dataset.r].paliers = el.value.split(/[^0-9]+/).map(Number).filter(n => n > 0);
+    setDirty(); return;
+  }
+  if (ci === undefined || !el.dataset.k) return;
+  const obj = el.dataset.r !== undefined ? cfg.categories[ci].regles[el.dataset.r] : cfg.categories[ci];
+  obj[el.dataset.k] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
+  setDirty();
+});
+$("#cats").addEventListener("change", e => {
+  const el = e.target, k = el.dataset.k;
+  if (el.dataset.mode) {
+    const r = cfg.categories[el.dataset.c].regles[el.dataset.r];
+    r.paliers = el.value === "pal" ? [100, 500, 1000] : [];
+    setDirty(); renderCats(); return;
+  }
+  if (el.dataset.pal) { renderCats(); return; }
+  if (k === "type" || k === "couleur") renderCats();
+});
+$("#cats").addEventListener("keydown", e => {
+  const el = e.target; if (!el.dataset.addt || e.key !== "Enter") return;
+  e.preventDefault();
+  const [ci, ri] = el.dataset.addt.split(":").map(Number), v = el.value.trim().toLowerCase();
+  if (!v) return;
+  const l = cfg.categories[ci].regles[ri].cibles;
+  if (!l.includes(v)) l.push(v);
+  setDirty(); renderCats();
+  const again = document.querySelector(`[data-addt="${ci}:${ri}"]`); if (again) again.focus();
+});
+$("#cats").addEventListener("click", e => {
+  const d = e.target.dataset;
+  if (d.delcat !== undefined) { if (confirm("Supprimer la catégorie « " + cfg.categories[d.delcat].nom + " » ?")) { cfg.categories.splice(d.delcat, 1); setDirty(); renderCats(); } }
+  else if (d.addr !== undefined) { cfg.categories[d.addr].regles.push({id:"", nom:"", type:"casser", cibles:[], quantite:1, points:1, paliers:[]}); setDirty(); renderCats(); }
+  else if (d.delr) { const [ci, ri] = d.delr.split(":"); cfg.categories[ci].regles.splice(ri, 1); setDirty(); renderCats(); }
+  else if (d.delt) { const [ci, ri, ti] = d.delt.split(":"); cfg.categories[ci].regles[ri].cibles.splice(ti, 1); setDirty(); renderCats(); }
+});
+$("#addCat").onclick = () => {
+  const nom = prompt("Nom de la catégorie (ex. Botanique, Minage, Forge…)"); if (!nom) return;
+  cfg.categories.push({id:"", nom, couleur:"#c9a227", actif:true, plafondJournalier:0, regles:[{id:"", nom:"", type:"casser", cibles:[], quantite:1, points:1, paliers:[]}]});
+  setDirty(); renderCats();
+};
+
+// ---------------------------------------------------------------- améliorations
+function renderStats() {
+  $("#stats").innerHTML = STATS.map(id => { const s = cfg.ameliorations[id]; return `
+    <div class="card">
+      <h2><input value="${esc(s.nom)}" data-s="${id}" data-k="nom" style="font-size:17px;color:var(--or2);width:150px">
+        <label class="check"><input type="checkbox" ${s.actif ? "checked" : ""} data-s="${id}" data-k="actif"> active</label></h2>
+      <label style="width:100%">Description (affichée en jeu)<input value="${esc(s.description)}" data-s="${id}" data-k="description"></label>
+      <label>Coût de base<input type="number" min="0" value="${s.coutBase}" data-s="${id}" data-k="coutBase"></label>
+      <label>Coût par niveau<input type="number" min="0" value="${s.coutParNiveau}" data-s="${id}" data-k="coutParNiveau"></label>
+      <label>Niveau max<input type="number" min="0" max="100" value="${s.niveauMax}" data-s="${id}" data-k="niveauMax"></label>
+      <label>Bonus : ${UNITE[id]}<input type="number" min="0" step="0.1" value="${s.bonusParNiveau}" data-s="${id}" data-k="bonusParNiveau"></label>
+      <p class="muted" id="ex-${id}"></p>
+    </div>`; }).join("");
+  STATS.forEach(exemple);
+  const c = cfg.chance;
+  $("#chance").innerHTML = `<h2>🎲 <input value="${esc(c.nom)}" data-ch="nom" style="font-size:17px;color:var(--or2);width:150px">
+      <label class="check"><input type="checkbox" ${c.actif ? "checked" : ""} data-ch="actif"> active</label></h2>
+    <p class="muted">Le joueur paie le coût et gagne un niveau dans une compétence tirée au hasard (parmi celles qui ne sont pas au maximum).</p>
+    <label>Coût du tirage<input type="number" min="0" value="${c.cout}" data-ch="cout"></label>
+    <div>${STATS.map(id => `<label class="check"><input type="checkbox" data-chp="${id}" ${c.parmi.includes(id) ? "checked" : ""}> ${esc(cfg.ameliorations[id].nom)}</label>`).join(" ")}</div>`;
+}
+function exemple(id) {
+  const s = cfg.ameliorations[id], el = $("#ex-" + id); if (!el) return;
+  let total = 0; for (let l = 0; l < s.niveauMax; l++) total += s.coutBase + s.coutParNiveau * l;
+  el.textContent = `Niveau 1 : ${s.coutBase} pts • niveau ${s.niveauMax} : ${s.coutBase + s.coutParNiveau * Math.max(0, s.niveauMax - 1)} pts • tout débloquer : ${total} pts`;
+}
+$("#t-ameliorations").addEventListener("input", e => {
+  const el = e.target, d = el.dataset, val = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
+  if (d.s) { cfg.ameliorations[d.s][d.k] = val; exemple(d.s); }
+  else if (d.ch) cfg.chance[d.ch] = val;
+  else if (d.chp) { const p = cfg.chance.parmi; if (el.checked && !p.includes(d.chp)) p.push(d.chp); if (!el.checked) cfg.chance.parmi = p.filter(x => x !== d.chp); }
+  else return;
+  setDirty();
+});
+
+// ---------------------------------------------------------------- missions
+function renderMissions() {
+  $("#missions").innerHTML = cfg.missions.map((m, i) => `
+    <div class="card"><h2><input value="${esc(m.nom)}" data-m="${i}" data-k="nom" style="font-size:16px;color:var(--or2);flex:1">
+      <label class="check">Récompense <input type="number" min="0" value="${m.points}" data-m="${i}" data-k="points"> pts</label>
+      <button class="x" data-delm="${i}">🗑</button></h2>
+      <input value="${esc(m.description)}" placeholder="Description" data-m="${i}" data-k="description" style="width:100%">
+      <p class="muted">Identifiant : <code>${esc(m.id || "(attribué à l'enregistrement)")}</code> — commande : <code>/competences admin mission &lt;joueur&gt; ${esc(m.id || "…")}</code></p>
+    </div>`).join("") || '<p class="muted">Aucune mission.</p>';
+  $("#mSel").innerHTML = cfg.missions.filter(m => m.id).map(m => `<option value="${esc(m.id)}">${esc(m.nom)} (+${m.points})</option>`).join("");
+  $("#mJoueurs").innerHTML = joueurs.map(j => `<option value="${j.uuid}">${esc(j.nom)}${j.enLigne ? " ●" : ""}</option>`).join("");
+}
+$("#missions").addEventListener("input", e => { const d = e.target.dataset; if (d.m === undefined) return; cfg.missions[d.m][d.k] = e.target.type === "number" ? Number(e.target.value) : e.target.value; setDirty(); });
+$("#missions").addEventListener("click", e => { const d = e.target.dataset; if (d.delm !== undefined && confirm("Supprimer cette mission ?")) { cfg.missions.splice(d.delm, 1); setDirty(); renderMissions(); } });
+$("#addMission").onclick = () => { const nom = prompt("Nom de la mission"); if (!nom) return; cfg.missions.push({id:"", nom, description:"", points:5}); setDirty(); renderMissions(); };
+$("#btnMission").onclick = async () => {
+  const mission = $("#mSel").value, uuids = [...$("#mJoueurs").selectedOptions].map(o => o.value);
+  if (!mission) return toast("Créez et enregistrez d'abord une mission.", true);
+  if (!uuids.length) return toast("Choisissez au moins un joueur.", true);
+  try { const r = await api("mission", {mission, uuids}); toast("Mission validée pour " + r.joueurs + " joueur(s)."); await load(true); } catch (e) { toast(e.message, true); }
+};
+
+// ---------------------------------------------------------------- joueurs
+function renderJoueurs() {
+  const f = ($("#filtre").value || "").toLowerCase();
+  $("#jt").innerHTML = joueurs.filter(j => j.nom.toLowerCase().includes(f)).map(j => `
+    <tr><td><span class="${j.enLigne ? "on-line" : "off-line"}">●</span> ${esc(j.nom)}</td>
+      <td class="pts">${j.points}</td><td>${j.totalGagne}</td>
+      ${STATS.map(s => `<td>${(j.niveaux || {})[s] || 0}</td>`).join("")}
+      <td><button class="g" data-j="${j.uuid}">Gérer</button></td></tr>`).join("") || '<tr><td colspan="9" class="muted">Aucun joueur.</td></tr>';
+}
+$("#filtre").oninput = renderJoueurs;
+$("#jt").addEventListener("click", e => { const u = e.target.dataset.j; if (u) ouvrirJoueur(u); });
+
+function ouvrirJoueur(uuid) {
+  const j = joueurs.find(x => x.uuid === uuid); if (!j) return;
+  const cats = Object.entries(j.parCategorie || {}).map(([k, v]) => { const c = cfg.categories.find(c => c.id === k); return `${esc(c ? c.nom : k === "missions" ? "Missions" : k)} : ${v}`; }).join(" · ");
+  const d = $("#dlg");
+  d.innerHTML = `<h2 style="color:var(--or2);margin-top:0">${esc(j.nom)} <span class="muted">${j.enLigne ? "en ligne" : "hors ligne"}</span></h2>
+    <p><span class="pts">${j.points}</span> point(s) disponible(s) — ${j.totalGagne} gagné(s) au total</p>
+    <p class="muted">${cats || "Aucun point gagné pour l'instant."}</p>
+    <h3 style="color:var(--or)">Donner / retirer des points</h3>
+    <label>Points (négatif pour retirer)<input type="number" id="dPts" value="5"></label>
+    <label>Raison (facultatif)<input id="dRaison" placeholder="ex. Événement du village"></label>
+    <button class="b" id="dGive">Appliquer</button>
+    <h3 style="color:var(--or)">Mission</h3>
+    <p class="muted">${Object.entries(j.missionsFaites || {}).map(([id, n]) => { const m = cfg.missions.find(m => m.id === id); return esc(m ? m.nom : id) + " ×" + n; }).join(" · ") || "Aucune mission accomplie."}</p>
+    <select id="dMis">${cfg.missions.filter(m => m.id).map(m => `<option value="${esc(m.id)}">${esc(m.nom)} (+${m.points})</option>`).join("")}</select>
+    <button class="b" id="dMisBtn">Valider</button>
+    <h3 style="color:var(--or)">Niveaux</h3>
+    ${STATS.map(s => `<label>${esc(cfg.ameliorations[s].nom)}<input type="number" min="0" max="100" value="${(j.niveaux || {})[s] || 0}" data-lv="${s}"></label>`).join("")}
+    <div><button class="g" id="dLv">Fixer ces niveaux</button>
+      <button class="g" id="dReset">Remettre à zéro (rembourser)</button>
+      <button class="g" id="dReset0">Remettre à zéro (sans rembourser)</button></div>
+    <h3 style="color:var(--or)">Historique</h3>
+    <ul class="hist">${(j.historique || []).map(h => `<li>${esc(h)}</li>`).join("") || "<li>Rien pour l'instant.</li>"}</ul>
+    <div style="text-align:right"><button class="g" id="dClose">Fermer</button></div>`;
+  const act = async (route, body, msg) => { try { await api(route, Object.assign({uuid}, body)); toast(msg); await load(true); d.close(); ouvrirJoueur(uuid); } catch (e) { toast(e.message, true); } };
+  $("#dGive").onclick = () => act("points", {delta:Number($("#dPts").value), raison:$("#dRaison").value}, "Points appliqués.");
+  $("#dMisBtn").onclick = () => $("#dMis").value ? act("mission", {mission:$("#dMis").value}, "Mission validée.") : toast("Aucune mission enregistrée.", true);
+  $("#dLv").onclick = async () => { for (const el of d.querySelectorAll("[data-lv]")) await api("niveau", {uuid, stat:el.dataset.lv, niveau:Number(el.value)}).catch(e => toast(e.message, true)); toast("Niveaux fixés."); await load(true); d.close(); ouvrirJoueur(uuid); };
+  $("#dReset").onclick = () => confirm("Remettre les compétences de " + j.nom + " à zéro et lui rendre ses points ?") && act("reset", {rembourser:true}, "Remis à zéro.");
+  $("#dReset0").onclick = () => confirm("Remettre les compétences de " + j.nom + " à zéro SANS rendre les points ?") && act("reset", {rembourser:false}, "Remis à zéro.");
+  $("#dClose").onclick = () => d.close();
+  if (!d.open) d.showModal();
+}
+
+// ---------------------------------------------------------------- réglages
+function renderReglages() {
+  const chk = (k, t) => `<div><label class="check"><input type="checkbox" data-g="${k}" ${cfg[k] ? "checked" : ""}> ${t}</label></div>`;
+  $("#reglages").innerHTML = `<h2>Réglages généraux</h2>
+    ${chk("messagesDeGain", "Afficher « +1 point · Botanique » au-dessus de la barre d'objets quand un joueur gagne des points")}
+    ${chk("ignorerBlocsPoses", "Anti-triche : un bloc posé par un joueur puis recassé ne rapporte rien")}
+    ${chk("culturesMures", "Seules les cultures mûres rapportent des points")}
+    ${chk("ignorerCreatif", "Les joueurs en créatif / spectateur ne gagnent rien")}
+    <label>Points offerts aux nouveaux joueurs<input type="number" min="0" data-g="pointsDeDepart" value="${cfg.pointsDeDepart}"></label>
+    <label>Port du site (redémarre le site seulement)<input type="number" min="1" max="65535" data-g="port" value="${cfg.port}"></label>`;
+}
+$("#reglages").addEventListener("input", e => { const k = e.target.dataset.g; if (!k) return; cfg[k] = e.target.type === "checkbox" ? e.target.checked : Number(e.target.value); setDirty(); });
+$("#btnPass").onclick = async () => {
+  try { await api("motdepasse", {ancien:$("#pOld").value, nouveau:$("#pNew").value}); toast("Mot de passe changé : reconnectez-vous."); showLogin(); }
+  catch (e) { toast(e.message, true); }
+};
+
+// ---------------------------------------------------------------- enregistrer
+$("#btnSave").onclick = async () => {
+  try { await api("config", cfg); toast("✔ Enregistré et appliqué en jeu."); await load(false); }
+  catch (e) { toast(e.message, true); }
+};
+window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+load().catch(() => showLogin());
+</script>
+</body>
+</html>
