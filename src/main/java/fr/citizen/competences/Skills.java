@@ -384,16 +384,16 @@ public final class Skills {
         }
         o.add("categories", cats);
 
-        JsonArray missions = new JsonArray();
+        JsonArray listeMissions = new JsonArray();
         for (Config.Mission m : cfg.missions) {
             JsonObject mo = new JsonObject();
             mo.addProperty("nom", m.nom);
             mo.addProperty("description", m.description);
             mo.addProperty("points", m.points);
             mo.addProperty("faites", j.missionsFaites.getOrDefault(m.id, 0));
-            missions.add(mo);
+            listeMissions.add(mo);
         }
-        o.add("missions", missions);
+        o.add("missions", listeMissions);
 
         // Progression de chaque règle (ex. « Récolte de blé : 340 / 500 »)
         JsonArray prog = new JsonArray();
