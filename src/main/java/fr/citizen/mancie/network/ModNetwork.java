@@ -1,6 +1,7 @@
 package fr.citizen.mancie.network;
 
 import fr.citizen.mancie.client.ClientSpellData;
+import fr.citizen.mancie.spell.ManaSystem;
 import fr.citizen.mancie.spell.ModAttachments;
 import fr.citizen.mancie.spell.Spell;
 import fr.citizen.mancie.spell.SpellCaster;
@@ -25,6 +26,9 @@ public final class ModNetwork {
         r.playToClient(CooldownPayload.TYPE, CooldownPayload.STREAM_CODEC,
                 (p, ctx) -> ClientSpellData.setCooldown(p.spell(), p.ticks()));
 
+        r.playToClient(ManaPayload.TYPE, ManaPayload.STREAM_CODEC,
+                (p, ctx) -> ClientSpellData.setMana(p.mana(), p.max()));
+
         r.playToServer(CastSpellPayload.TYPE, CastSpellPayload.STREAM_CODEC,
                 (p, ctx) -> {
                     if (ctx.player() instanceof ServerPlayer sp) SpellCaster.cast(sp, p.spell());
@@ -32,10 +36,16 @@ public final class ModNetwork {
     }
 
     public static void syncSpells(ServerPlayer player) {
+        ManaSystem.sync(player, true);
         if (!player.connection.hasChannel(SyncSpellsPayload.TYPE)) return;
         List<String> ids = new ArrayList<>();
         for (Spell s : player.getData(ModAttachments.DATA).known()) ids.add(s.id());
         PacketDistributor.sendToPlayer(player, new SyncSpellsPayload(ids));
+    }
+
+    public static void sendMana(ServerPlayer player, float mana, float max) {
+        if (!player.connection.hasChannel(ManaPayload.TYPE)) return;
+        PacketDistributor.sendToPlayer(player, new ManaPayload(mana, max));
     }
 
     public static void sendCooldown(ServerPlayer player, Spell spell, int ticks) {

@@ -67,6 +67,12 @@ public final class SpellCaster {
             return;
         }
 
+        if (!ManaSystem.canPay(p, s)) {
+            int have = (int) Math.floor(p.getData(ModAttachments.DATA).mana());
+            bar(p, Component.literal("Pas assez de mana : " + have + " / " + s.manaCost()).withColor(0x5A8CFF));
+            return;
+        }
+
         if (s.healthCost() > 0 && !p.isCreative() && p.getHealth() <= s.healthCost() + 1) {
             bar(p, Component.literal("Ton sang est trop faible pour ce sort.").withColor(0xB0141E));
             return;
@@ -95,6 +101,8 @@ public final class SpellCaster {
             p.setHealth(Math.max(1f, p.getHealth() - s.healthCost()));
             level(p).sendParticles(BLOOD, p.getX(), p.getY() + 1, p.getZ(), 15, 0.3, 0.5, 0.3, 0);
         }
+
+        ManaSystem.pay(p, s);
 
         int cd = cooldown(p, s);
         cds.put(s.id(), now + cd);

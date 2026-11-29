@@ -9,7 +9,18 @@ public final class ClientSpellData {
     private static volatile List<String> spells = List.of();
     private static final Map<String, Long> COOLDOWN_END_MS = new HashMap<>();
 
+    private static volatile float mana = 0;
+    private static volatile float maxMana = 0;
+
     private ClientSpellData() {}
+
+    public static void setMana(float m, float max) {
+        mana = m;
+        maxMana = max;
+    }
+
+    public static float mana() { return mana; }
+    public static float maxMana() { return maxMana; }
 
     public static void setSpells(List<String> list) {
         spells = List.copyOf(list);
@@ -33,6 +44,8 @@ public final class ClientSpellData {
 
     public static synchronized void reset() {
         spells = List.of();
+        mana = 0;
+        maxMana = 0;
         COOLDOWN_END_MS.clear();
     }
 }
