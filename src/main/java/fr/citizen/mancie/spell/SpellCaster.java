@@ -81,9 +81,20 @@ public final class SpellCaster {
             level(p).sendParticles(BLOOD, p.getX(), p.getY() + 1, p.getZ(), 15, 0.3, 0.5, 0.3, 0);
         }
 
-        cds.put(s.id(), now + s.cooldownTicks());
-        ModNetwork.sendCooldown(p, s, s.cooldownTicks());
+        int cd = cooldown(p, s);
+        cds.put(s.id(), now + cd);
+        ModNetwork.sendCooldown(p, s, cd);
         bar(p, Component.literal(s.mancie().symbol() + " " + s.displayName()).withColor(s.mancie().rgb()));
+    }
+
+    /**
+     * Recharge du sort, réduite par la compétence Mana de Citizen Compétences (si le mod est installé) :
+     * valeur écrite par ce mod dans les données du joueur, sans dépendance de compilation.
+     */
+    private static int cooldown(ServerPlayer p, Spell s) {
+        double pct = p.getPersistentData().getCompound("citizencompetences").getDouble("reductionRecharge");
+        pct = Math.max(0, Math.min(75, pct));
+        return Math.max(1, (int) Math.round(s.cooldownTicks() * (1 - pct / 100.0)));
     }
 
     public static void clear(UUID id) {
