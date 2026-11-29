@@ -9,6 +9,17 @@ Mod NeoForge **21.1.215** / Minecraft **1.21.1** / Java 21 pour le serveur RP Ci
 - `/sort <id>` : lancer un sort sans la roulette (joueurs console / Bedrock).
 - On ne peut **jamais** apprendre un sort seul : seul le staff l'enseigne.
 
+## Mana
+- Chaque sort coûte du mana (barre bleue en bas à gauche, et dans la roulette).
+- Le mana se recharge chaque seconde : 1 + (mana max / 100) par seconde.
+- Le **mana max s'améliore avec le temps** : +1 toutes les 5 minutes connecté, +0,5 par sort lancé.
+- Départ à 50, **limite 150** pour un mancien.
+- **Primordiaux** (Primodiau avec une mancie Dragon Blanc / Dragon Noir) : départ à 100, progression x3, **limite 500**.
+  S'il perd son grade, sa progression est gardée mais son maximum retombe à 150.
+- Créatif : aucun coût.
+- Coûts : trait de feu 10, embrasement 25, peau de braise 20, lumière guérisseuse 25, éblouissement 20,
+  révélation 15, drain 15, lame de sang 10, pacte 30, souffles 40, rugissements 60, ailes 50.
+
 ## Staff (OP niveau 2)
 | Commande | Effet |
 |---|---|
@@ -17,6 +28,8 @@ Mod NeoForge **21.1.215** / Minecraft **1.21.1** / Java 21 pour le serveur RP Ci
 | `/mancie retirer <joueur> <sort>` | Retire un sort |
 | `/mancie vider <joueur>` | Retire tous les sorts |
 | `/mancie voir <joueur>` | Voir le grimoire d'un joueur |
+| `/mancie mana <joueur>` | Voir le mana d'un joueur |
+| `/mancie mana <joueur> <max>` | Régler son mana max acquis (0 à 500, limité à 150 s'il n'est pas primordial) |
 | `/mancie liste` | Liste de tous les sorts et leurs id |
 
 ## Sorts

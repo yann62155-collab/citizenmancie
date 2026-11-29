@@ -1,12 +1,14 @@
 package fr.citizen.mancie.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import fr.citizen.mancie.network.ModNetwork;
 import fr.citizen.mancie.spell.FactionBridge;
+import fr.citizen.mancie.spell.ManaSystem;
 import fr.citizen.mancie.spell.Mancie;
 import fr.citizen.mancie.spell.MancieData;
 import fr.citizen.mancie.spell.ModAttachments;
@@ -69,6 +71,11 @@ public final class MancieCommands {
                 .then(Commands.literal("voir")
                         .then(Commands.argument("joueur", EntityArgument.player())
                                 .executes(c -> show(c, EntityArgument.getPlayer(c, "joueur")))))
+                .then(Commands.literal("mana")
+                        .then(Commands.argument("joueur", EntityArgument.player())
+                                .executes(MancieCommands::showMana)
+                                .then(Commands.argument("max", DoubleArgumentType.doubleArg(0, ManaSystem.LIMIT_PRIMORDIAL))
+                                        .executes(MancieCommands::setMana))))
                 .then(Commands.literal("liste").executes(MancieCommands::listAll)));
 
         d.register(Commands.literal("sorts")
@@ -150,10 +157,35 @@ public final class MancieCommands {
         return 1;
     }
 
+    private static int showMana(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer target = EntityArgument.getPlayer(c, "joueur");
+        c.getSource().sendSystemMessage(manaLine(target));
+        return 1;
+    }
+
+    private static int setMana(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer target = EntityArgument.getPlayer(c, "joueur");
+        double max = ManaSystem.setMax(target, DoubleArgumentType.getDouble(c, "max"));
+        ok(c, "Mana max de " + target.getGameProfile().getName() + " réglé : " + (int) max
+                + " (limite " + (int) ManaSystem.limit(ManaSystem.primordial(target, target.getData(ModAttachments.DATA))) + ").");
+        return 1;
+    }
+
+    private static MutableComponent manaLine(ServerPlayer target) {
+        MancieData d = target.getData(ModAttachments.DATA);
+        boolean prim = ManaSystem.primordial(target, d);
+        double max = ManaSystem.max(target, d);
+        return Component.literal(" ✦ Mana : ").withColor(0x5A8CFF)
+                .append(Component.literal((int) Math.min(d.mana(), max) + " / " + (int) max).withColor(0xA8C8FF))
+                .append(Component.literal("  (limite " + (int) ManaSystem.limit(prim) + (prim ? ", primordial" : "") + ")")
+                        .withStyle(ChatFormatting.DARK_GRAY));
+    }
+
     private static int show(CommandContext<CommandSourceStack> c, ServerPlayer target) {
         List<Spell> known = target.getData(ModAttachments.DATA).known();
         CommandSourceStack src = c.getSource();
         src.sendSystemMessage(Component.literal("── Grimoire de " + target.getGameProfile().getName() + " ──").withColor(GOLD));
+        if (!known.isEmpty()) src.sendSystemMessage(manaLine(target));
         if (known.isEmpty()) {
             src.sendSystemMessage(Component.literal("Aucun sort. Seul le staff peut enseigner la mancie.").withStyle(ChatFormatting.GRAY));
             return 0;
@@ -181,7 +213,8 @@ public final class MancieCommands {
     private static MutableComponent spellLine(Spell s) {
         return Component.literal(" " + s.mancie().symbol() + " ").withColor(s.mancie().rgb())
                 .append(Component.literal(s.displayName()).withColor(s.mancie().rgb()))
-                .append(Component.literal(" — " + s.description()).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal(" — " + s.description()).withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(" (" + s.manaCost() + " mana)").withColor(0x5A8CFF));
     }
 
     private static void announce(ServerPlayer target, Spell s) {

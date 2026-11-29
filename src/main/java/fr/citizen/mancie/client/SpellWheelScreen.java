@@ -152,7 +152,7 @@ public class SpellWheelScreen extends Screen {
             double a0 = start + i * step + GAP;
             double a1 = start + (i + 1) * step - GAP;
             boolean hov = i == hovered;
-            boolean cd = ClientSpellData.remainingSeconds(s.id()) > 0;
+            boolean cd = ClientSpellData.remainingSeconds(s.id()) > 0 || !enoughMana(s);
 
             int fill = hov ? withAlpha(s.mancie().color(), cd ? 0x70 : 0xC8) : DARK;
             arc(g, cx, cy, INNER, OUTER, a0, a1, fill);
@@ -168,23 +168,26 @@ public class SpellWheelScreen extends Screen {
             float x = cx + (float) Math.cos(mid) * r;
             float y = cy + (float) Math.sin(mid) * r;
             int cd = ClientSpellData.remainingSeconds(s.id());
+            boolean noMana = !enoughMana(s);
 
             g.pose().pushPose();
             g.pose().translate(x, y, 0);
             g.pose().scale(1.8f, 1.8f, 1f);
             String sym = s.mancie().symbol();
-            int col = cd > 0 ? 0xFF777777 : (i == hovered ? 0xFFFFFFFF : s.mancie().color());
+            int col = cd > 0 || noMana ? 0xFF777777 : (i == hovered ? 0xFFFFFFFF : s.mancie().color());
             g.drawString(font, sym, -font.width(sym) / 2, -4, col, false);
             g.pose().popPose();
 
-            String label = cd > 0 ? cd + "s" : String.valueOf(i + 1);
+            String label = cd > 0 ? cd + "s" : s.manaCost() + "✦";
             g.drawString(font, label, (int) x - font.width(label) / 2, (int) y + 10,
-                    cd > 0 ? 0xFFAAAAAA : 0xFFE8DDBF, true);
+                    cd > 0 ? 0xFFAAAAAA : noMana ? 0xFF8A5050 : 0xFFA8C8FF, true);
         }
 
         // Titre
         String title = "✦ Roulette des sorts ✦";
-        g.drawString(font, title, (int) cx - font.width(title) / 2, (int) (cy - OUTER - 18), GOLD, true);
+        g.drawString(font, title, (int) cx - font.width(title) / 2, (int) (cy - OUTER - 30), GOLD, true);
+        String manaTxt = "Mana " + (int) ClientSpellData.mana() + " / " + (int) ClientSpellData.maxMana();
+        g.drawString(font, manaTxt, (int) cx - font.width(manaTxt) / 2, (int) (cy - OUTER - 18), 0xFFA8C8FF, true);
 
         // Centre : symbole du sort survolé
         if (hovered >= 0) {
@@ -198,12 +201,19 @@ public class SpellWheelScreen extends Screen {
             int y = (int) (cy + OUTER + 12);
             drawCentered(g, s.displayName(), cx, y, s.mancie().color());
             int cd = ClientSpellData.remainingSeconds(s.id());
-            String info = s.mancie().displayName() + (cd > 0 ? " · recharge " + cd + " s" : " · prêt");
+            String info = s.mancie().displayName() + " · " + s.manaCost() + " mana"
+                    + (cd > 0 ? " · recharge " + cd + " s" : !enoughMana(s) ? " · mana insuffisant" : " · prêt");
             drawCentered(g, info, cx, y + 11, 0xFFB8AE95);
             drawCentered(g, s.description(), cx, y + 22, 0xFFE8DDBF);
         } else {
             drawCentered(g, "Vise un sort, relâche " + ClientEvents.ROULETTE.getTranslatedKeyMessage().getString() + " pour le lancer", cx, (int) (cy + OUTER + 12), 0xFFB8AE95);
         }
+    }
+
+    private static boolean enoughMana(Spell s) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.player.isCreative()) return true;
+        return ClientSpellData.mana() >= s.manaCost();
     }
 
     private void drawCentered(GuiGraphics g, String text, float cx, int y, int color) {

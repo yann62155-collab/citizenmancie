@@ -2,12 +2,14 @@ package fr.citizen.mancie;
 
 import fr.citizen.mancie.command.MancieCommands;
 import fr.citizen.mancie.network.ModNetwork;
+import fr.citizen.mancie.spell.ManaSystem;
 import fr.citizen.mancie.spell.SpellCaster;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 @EventBusSubscriber(modid = CitizenMancie.MODID)
 public final class ServerEvents {
@@ -34,7 +36,13 @@ public final class ServerEvents {
     }
 
     @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer p && p.tickCount % 20 == 0) ManaSystem.tickSecond(p);
+    }
+
+    @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         SpellCaster.clear(event.getEntity().getUUID());
+        ManaSystem.clear(event.getEntity().getUUID());
     }
 }

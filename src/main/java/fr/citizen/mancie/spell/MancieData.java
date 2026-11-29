@@ -6,12 +6,17 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Sorts appris par un joueur (sauvegardés dans les données du joueur, conservés à la mort). */
-public record MancieData(List<String> spells) {
-    public static final MancieData EMPTY = new MancieData(List.of());
+/**
+ * Données de mancie d'un joueur (sauvegardées, conservées à la mort) :
+ * sorts appris, mana actuel et mana maximum acquis avec le temps.
+ */
+public record MancieData(List<String> spells, double mana, double maxMana) {
+    public static final MancieData EMPTY = new MancieData(List.of(), ManaSystem.BASE, ManaSystem.BASE);
 
     public static final Codec<MancieData> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Codec.STRING.listOf().fieldOf("spells").forGetter(MancieData::spells)
+            Codec.STRING.listOf().fieldOf("spells").forGetter(MancieData::spells),
+            Codec.DOUBLE.optionalFieldOf("mana", ManaSystem.BASE).forGetter(MancieData::mana),
+            Codec.DOUBLE.optionalFieldOf("maxMana", ManaSystem.BASE).forGetter(MancieData::maxMana)
     ).apply(i, MancieData::new));
 
     public boolean has(Spell s) {
@@ -22,13 +27,17 @@ public record MancieData(List<String> spells) {
         if (has(s)) return this;
         List<String> l = new ArrayList<>(spells);
         l.add(s.id());
-        return new MancieData(List.copyOf(l));
+        return new MancieData(List.copyOf(l), mana, maxMana);
     }
 
     public MancieData without(Spell s) {
         List<String> l = new ArrayList<>(spells);
         l.remove(s.id());
-        return new MancieData(List.copyOf(l));
+        return new MancieData(List.copyOf(l), mana, maxMana);
+    }
+
+    public MancieData withMana(double newMana, double newMax) {
+        return new MancieData(spells, newMana, newMax);
     }
 
     /** Sorts valides, dans l'ordre d'apprentissage (ignore d'éventuels anciens ids). */
