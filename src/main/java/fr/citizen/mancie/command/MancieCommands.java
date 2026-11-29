@@ -6,6 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import fr.citizen.mancie.network.ModNetwork;
+import fr.citizen.mancie.spell.FactionBridge;
 import fr.citizen.mancie.spell.Mancie;
 import fr.citizen.mancie.spell.MancieData;
 import fr.citizen.mancie.spell.ModAttachments;
@@ -87,6 +88,9 @@ public final class MancieCommands {
         ServerPlayer target = EntityArgument.getPlayer(c, "joueur");
         Spell s = Spell.byId(StringArgumentType.getString(c, "sort"));
         if (s == null) return fail(c, "Sort inconnu. Fais /mancie liste.");
+        FactionBridge.Status fs = FactionBridge.check(target, s.mancie());
+        if (fs != FactionBridge.Status.OK)
+            return fail(c, target.getGameProfile().getName() + " ne peut pas apprendre ce sort : " + FactionBridge.message(fs, s.mancie()));
 
         MancieData data = target.getData(ModAttachments.DATA);
         if (data.has(s)) return fail(c, target.getGameProfile().getName() + " connaît déjà " + s.displayName() + ".");
@@ -101,7 +105,10 @@ public final class MancieCommands {
     private static int giveSchool(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         ServerPlayer target = EntityArgument.getPlayer(c, "joueur");
         Mancie m = Mancie.byId(StringArgumentType.getString(c, "mancie"));
-        if (m == null) return fail(c, "Mancie inconnue : pyromancie, luminomancie ou hematomancie.");
+        if (m == null) return fail(c, "Mancie inconnue : pyromancie, luminomancie, hematomancie, dragonblanc ou dragonnoir.");
+        FactionBridge.Status fs = FactionBridge.check(target, m);
+        if (fs != FactionBridge.Status.OK)
+            return fail(c, target.getGameProfile().getName() + " ne peut pas apprendre cette mancie : " + FactionBridge.message(fs, m));
 
         MancieData data = target.getData(ModAttachments.DATA);
         int added = 0;

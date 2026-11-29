@@ -30,7 +30,23 @@ public enum Spell {
     LAME_DE_SANG("lame_de_sang", Mancie.HEMATOMANCIE, "Lame de sang",
             "Coûte 1,5 cœur : lame sanglante de 8 dégâts (16 blocs).", 100, 3),
     PACTE_DE_SANG("pacte_de_sang", Mancie.HEMATOMANCIE, "Pacte de sang",
-            "Coûte 3 cœurs : Force II et Vitesse pendant 20 s.", 1200, 6);
+            "Coûte 3 cœurs : Force II et Vitesse pendant 20 s.", 1200, 6),
+
+    // --- Mancie du Dragon Blanc (Primodiau Dragonnier) : pouvoirs du dragon de glace primordial
+    SOUFFLE_DRAGON_BLANC("souffle_dragon_blanc", Mancie.DRAGON_BLANC, "Souffle du Dragon Blanc",
+            "Cône de glace et de flammes bleues (12 blocs) : 6 dégâts, gel et brûlure.", 200, 0),
+    RUGISSEMENT_DRAGON_BLANC("rugissement_dragon_blanc", Mancie.DRAGON_BLANC, "Rugissement du Dragon Blanc",
+            "Repousse et ralentit fortement tout ce qui est à 8 blocs.", 500, 0),
+    AILES_DRAGON_BLANC("ailes_dragon_blanc", Mancie.DRAGON_BLANC, "Ailes du Dragon Blanc",
+            "Battement d'ailes : t'élance dans les airs, chute lente, souffle givrant autour.", 600, 0),
+
+    // --- Mancie du Dragon Noir (Primodiau Chasseur) : pouvoirs du dragon de foudre primordial
+    SOUFFLE_DRAGON_NOIR("souffle_dragon_noir", Mancie.DRAGON_NOIR, "Souffle du Dragon Noir",
+            "Cône de foudre et de flammes rouges (12 blocs) : 6 dégâts, brûlure, éclair sur la cible.", 200, 0),
+    RUGISSEMENT_DRAGON_NOIR("rugissement_dragon_noir", Mancie.DRAGON_NOIR, "Rugissement du Dragon Noir",
+            "Repousse, plonge dans les ténèbres et affaiblit tout ce qui est à 8 blocs.", 500, 0),
+    AILES_DRAGON_NOIR("ailes_dragon_noir", Mancie.DRAGON_NOIR, "Ailes du Dragon Noir",
+            "Battement d'ailes : t'élance dans les airs, chute lente, éclairs autour.", 600, 0);
 
     private final String id;
     private final Mancie mancie;

@@ -13,6 +13,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -49,6 +51,13 @@ public final class SpellCaster {
             return;
         }
 
+        // Mancie primordiale : il faut être (toujours) Primodiau de la bonne faction
+        FactionBridge.Status fs = FactionBridge.check(p, s.mancie());
+        if (fs != FactionBridge.Status.OK) {
+            bar(p, Component.literal(FactionBridge.message(fs, s.mancie())).withColor(0xAA3333));
+            return;
+        }
+
         int now = p.getServer().getTickCount();
         Map<String, Integer> cds = COOLDOWNS.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
         Integer end = cds.get(s.id());
@@ -73,6 +82,12 @@ public final class SpellCaster {
             case DRAIN_DE_SANG -> drainDeSang(p);
             case LAME_DE_SANG -> lameDeSang(p);
             case PACTE_DE_SANG -> pacteDeSang(p);
+            case SOUFFLE_DRAGON_BLANC -> souffle(p, true);
+            case RUGISSEMENT_DRAGON_BLANC -> rugissement(p, true);
+            case AILES_DRAGON_BLANC -> ailes(p, true);
+            case SOUFFLE_DRAGON_NOIR -> souffle(p, false);
+            case RUGISSEMENT_DRAGON_NOIR -> rugissement(p, false);
+            case AILES_DRAGON_NOIR -> ailes(p, false);
         };
         if (!ok) return;
 
@@ -203,6 +218,111 @@ public final class SpellCaster {
         p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 400, 0));
         level(p).sendParticles(ParticleTypes.CRIMSON_SPORE, p.getX(), p.getY() + 1, p.getZ(), 50, 0.6, 0.9, 0.6, 0.02);
         sound(p, SoundEvents.WARDEN_HEARTBEAT, 0.6f);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ Mancies primordiales
+    // blanc = Dragon Blanc des Dragonniers (glace + flammes bleues)
+    // noir  = Dragon Noir des Chasseurs de dragon (foudre + flammes rouges)
+
+    private static final DustParticleOptions BLUE_EMBER = new DustParticleOptions(new Vector3f(0.25f, 0.55f, 1.0f), 1.6f);
+    private static final DustParticleOptions RED_EMBER = new DustParticleOptions(new Vector3f(0.85f, 0.05f, 0.05f), 1.6f);
+
+    private static boolean souffle(ServerPlayer p, boolean blanc) {
+        ServerLevel lvl = level(p);
+        Vec3 eye = p.getEyePosition();
+        Vec3 dir = p.getLookAngle();
+        double range = 12;
+
+        // le souffle du dragon, en cône
+        for (int i = 0; i < 90; i++) {
+            double d = 1 + Math.pow(lvl.random.nextDouble(), 0.7) * range;
+            double spread = 0.2 + d * 0.13;
+            Vec3 pos = eye.add(dir.scale(d)).add((lvl.random.nextDouble() - 0.5) * spread * 2,
+                    (lvl.random.nextDouble() - 0.5) * spread * 2, (lvl.random.nextDouble() - 0.5) * spread * 2);
+            ParticleOptions type = blanc
+                    ? (i % 4 == 0 ? ParticleTypes.SNOWFLAKE : i % 3 == 0 ? BLUE_EMBER : ParticleTypes.SOUL_FIRE_FLAME)
+                    : (i % 4 == 0 ? ParticleTypes.ELECTRIC_SPARK : i % 3 == 0 ? RED_EMBER : ParticleTypes.FLAME);
+            lvl.sendParticles(type, pos.x, pos.y, pos.z, 1, 0, 0, 0, 0.02);
+        }
+
+        LivingEntity first = null;
+        double best = Double.MAX_VALUE;
+        for (LivingEntity e : around(p, range)) {
+            Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
+            if (to.length() < 0.01 || to.normalize().dot(dir) < 0.82 || !p.hasLineOfSight(e)) continue;
+            damage(p, e, 6f);
+            e.setRemainingFireTicks(Math.max(e.getRemainingFireTicks(), 120));
+            if (blanc) {
+                e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + 120));
+                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 2));
+            }
+            double dist = to.lengthSqr();
+            if (dist < best) { best = dist; first = e; }
+        }
+
+        if (!blanc && first != null) {
+            // éclair du dragon de foudre (visuel uniquement : ne met pas le feu aux blocs)
+            LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(lvl);
+            if (bolt != null) {
+                bolt.moveTo(first.getX(), first.getY(), first.getZ());
+                bolt.setVisualOnly(true);
+                lvl.addFreshEntity(bolt);
+            }
+            damage(p, first, 3f);
+        }
+
+        sound(p, SoundEvents.ENDER_DRAGON_SHOOT, blanc ? 1.3f : 0.8f);
+        if (blanc) sound(p, SoundEvents.PLAYER_HURT_FREEZE, 0.7f);
+        return true;
+    }
+
+    private static boolean rugissement(ServerPlayer p, boolean blanc) {
+        for (LivingEntity e : around(p, 8)) {
+            e.knockback(1.6, p.getX() - e.getX(), p.getZ() - e.getZ());
+            e.hurtMarked = true;
+            if (blanc) {
+                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 3));
+                e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + 60));
+            } else {
+                e.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 140, 0));
+                e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 140, 1));
+            }
+        }
+        ring(p, 8, blanc ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK);
+        ring(p, 5, blanc ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME);
+        level(p).sendParticles(blanc ? BLUE_EMBER : RED_EMBER, p.getX(), p.getEyeY(), p.getZ(), 40, 1.2, 0.6, 1.2, 0.05);
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.5f, blanc ? 1.2f : 0.7f);
+        return true;
+    }
+
+    private static boolean ailes(ServerPlayer p, boolean blanc) {
+        Vec3 look = p.getLookAngle();
+        p.setDeltaMovement(look.x * 1.1, 1.35, look.z * 1.1);
+        p.hurtMarked = true;
+        p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 200, 0));
+
+        // le battement d'ailes repousse tout autour
+        for (LivingEntity e : around(p, 5)) {
+            e.knockback(1.2, p.getX() - e.getX(), p.getZ() - e.getZ());
+            e.hurtMarked = true;
+            if (blanc) e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+            else damage(p, e, 3f);
+        }
+        ServerLevel lvl = level(p);
+        lvl.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 40, 1.5, 0.2, 1.5, 0.08);
+        lvl.sendParticles(blanc ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1, p.getZ(), 40, 1.2, 0.8, 1.2, 0.05);
+        if (!blanc) {
+            for (int i = 0; i < 2; i++) {
+                LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(lvl);
+                if (bolt == null) continue;
+                double a = lvl.random.nextDouble() * Math.PI * 2;
+                bolt.moveTo(p.getX() + Math.cos(a) * 4, p.getY(), p.getZ() + Math.sin(a) * 4);
+                bolt.setVisualOnly(true);
+                lvl.addFreshEntity(bolt);
+            }
+        }
+        sound(p, SoundEvents.ENDER_DRAGON_FLAP, blanc ? 1.2f : 0.8f);
         return true;
     }
 
