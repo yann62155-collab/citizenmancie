@@ -38,6 +38,80 @@ import java.util.UUID;
 public final class SpellCaster {
     private static final DustParticleOptions BLOOD = new DustParticleOptions(new Vector3f(0.55f, 0.02f, 0.05f), 1.2f);
     private static final Map<UUID, Map<String, Integer>> COOLDOWNS = new HashMap<>();
+    private static final Map<UUID, BeamAnimation> BEAM_ANIMATIONS = new HashMap<>();
+
+    private static final class BeamAnimation {
+        final ServerLevel level;
+        final Vec3 start;
+        final Vec3 end;
+        final LivingEntity target;
+        final ParticleOptions particle;
+        final float damage;
+        final boolean burn;
+        final boolean healCaster;
+        int age;
+
+        BeamAnimation(ServerLevel level, Vec3 start, Vec3 end, LivingEntity target,
+                      ParticleOptions particle, float damage, boolean burn, boolean healCaster) {
+            this.level = level;
+            this.start = start;
+            this.end = end;
+            this.target = target;
+            this.particle = particle;
+            this.damage = damage;
+            this.burn = burn;
+            this.healCaster = healCaster;
+        }
+    }
+
+    /** Progression visuelle sur 7 ticks : le rayon traverse réellement l'espace avant l'impact. */
+    public static void tick(ServerPlayer player) {
+        BeamAnimation animation = BEAM_ANIMATIONS.get(player.getUUID());
+        if (animation == null) return;
+        animation.age++;
+        double progress = Math.min(1.0, animation.age / 7.0);
+        Vec3 delta = animation.end.subtract(animation.start);
+        double previous = (animation.age - 1) / 7.0;
+        for (double t = previous; t <= progress; t += 0.035) {
+            Vec3 pos = animation.start.add(delta.scale(t));
+            animation.level.sendParticles(animation.particle, pos.x, pos.y, pos.z, 2, 0.035, 0.035, 0.035, 0.01);
+            if (animation.age >= 4 && animation.age <= 7) {
+                animation.level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, 1, 0.02, 0.02, 0.02, 0.005);
+            }
+        }
+        if (animation.age >= 7) {
+            BEAM_ANIMATIONS.remove(player.getUUID());
+            Vec3 impact = animation.end;
+            animation.level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 1, 0, 0, 0, 0);
+            animation.level.sendParticles(ParticleTypes.CRIT, impact.x, impact.y, impact.z, 18, 0.35, 0.35, 0.35, 0.2);
+            if (animation.target != null && animation.target.isAlive()) {
+                damage(player, animation.target, animation.damage);
+                if (animation.burn) animation.target.setRemainingFireTicks(Math.max(100, animation.target.getRemainingFireTicks()));
+                if (animation.healCaster) player.heal(animation.damage);
+            }
+        }
+    }
+
+    private static void animateBeam(ServerPlayer p, Hit hit, ParticleOptions particle,
+                                    float damage, boolean burn, boolean healCaster) {
+        BEAM_ANIMATIONS.put(p.getUUID(), new BeamAnimation(level(p), p.getEyePosition().add(p.getLookAngle().scale(0.35)),
+                hit.end(), hit.target(), particle, damage, burn, healCaster));
+    }
+
+    private static void impactBurst(ServerPlayer p, Vec3 at, ParticleOptions core, double radius) {
+        ServerLevel lvl = level(p);
+        lvl.sendParticles(core, at.x, at.y, at.z, 28, 0.35, 0.35, 0.35, 0.08);
+        lvl.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 16, 0.45, 0.45, 0.45, 0.18);
+        for (double r : new double[]{radius * 0.45, radius * 0.72, radius}) ringAt(lvl, at, r, core);
+    }
+
+    private static void ringAt(ServerLevel lvl, Vec3 center, double radius, ParticleOptions particle) {
+        for (int i = 0; i < 56; i++) {
+            double a = Math.PI * 2 * i / 56.0;
+            lvl.sendParticles(particle, center.x + Math.cos(a) * radius, center.y + 0.12,
+                    center.z + Math.sin(a) * radius, 1, 0, 0.025, 0, 0);
+        }
+    }
 
     private SpellCaster() {}
 
@@ -128,31 +202,33 @@ public final class SpellCaster {
 
     private static boolean traitDeFeu(ServerPlayer p) {
         Hit hit = raycast(p, 20);
-        line(p, hit.end(), ParticleTypes.FLAME);
-        sound(p, SoundEvents.BLAZE_SHOOT, 1.2f);
-        if (hit.target() != null) {
-            damage(p, hit.target(), 5f);
-            hit.target().setRemainingFireTicks(100);
-            level(p).sendParticles(ParticleTypes.LAVA, hit.end().x, hit.end().y, hit.end().z, 6, 0.2, 0.2, 0.2, 0);
-        }
+        ServerLevel lvl = level(p);
+        ring(p, 1.15, ParticleTypes.FLAME);
+        lvl.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getEyeY(), p.getZ(), 12, 0.18, 0.18, 0.18, 0.025);
+        animateBeam(p, hit, ParticleTypes.FLAME, 7.5f, true, false);
+        sound(p, SoundEvents.BLAZE_SHOOT, 0.9f);
+        impactBurst(p, hit.end(), ParticleTypes.LAVA, 1.1);
         return true;
     }
 
     private static boolean embrasement(ServerPlayer p) {
         ServerLevel lvl = level(p);
         for (LivingEntity e : around(p, 5)) {
-            damage(p, e, 2f);
-            e.setRemainingFireTicks(80);
+            damage(p, e, 4f);
+            e.setRemainingFireTicks(120);
         }
-        ring(p, 5, ParticleTypes.FLAME);
-        lvl.sendParticles(ParticleTypes.LAVA, p.getX(), p.getY() + 0.5, p.getZ(), 20, 2.5, 0.3, 2.5, 0);
-        sound(p, SoundEvents.FIRECHARGE_USE, 0.8f);
+        for (double r = 1; r <= 5; r += 0.8) ring(p, r, ParticleTypes.FLAME);
+        lvl.sendParticles(ParticleTypes.LAVA, p.getX(), p.getY() + 0.5, p.getZ(), 36, 2.5, 0.45, 2.5, 0.02);
+        lvl.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getY() + 0.5, p.getZ(), 28, 2.2, 0.3, 2.2, 0.015);
+        sound(p, SoundEvents.GENERIC_EXPLODE, 0.85f);
         return true;
     }
 
     private static boolean peauDeBraise(ServerPlayer p) {
         p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 900, 0));
-        level(p).sendParticles(ParticleTypes.SMALL_FLAME, p.getX(), p.getY() + 1, p.getZ(), 40, 0.4, 0.8, 0.4, 0.02);
+        for (int i = 0; i < 3; i++) ring(p, 0.8 + i * 0.65, ParticleTypes.FLAME);
+        level(p).sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1, p.getZ(), 55, 0.55, 0.9, 0.55, 0.035);
+        level(p).sendParticles(ParticleTypes.LAVA, p.getX(), p.getY() + 1, p.getZ(), 10, 0.35, 0.6, 0.35, 0.02);
         sound(p, SoundEvents.BLAZE_AMBIENT, 1f);
         return true;
     }
@@ -160,35 +236,40 @@ public final class SpellCaster {
     // ------------------------------------------------------------------ Luminomancie
 
     private static boolean lumiereGuerisseuse(ServerPlayer p) {
-        p.heal(6f);
+        p.heal(8f);
         List<Player> allies = p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(5),
                 o -> o != p && o.isAlive() && !o.isSpectator());
         for (Player o : allies) {
-            o.heal(4f);
+            o.heal(6f);
             level(p).sendParticles(ParticleTypes.HEART, o.getX(), o.getY() + 2, o.getZ(), 3, 0.3, 0.2, 0.3, 0);
         }
-        level(p).sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 1, p.getZ(), 30, 0.6, 0.8, 0.6, 0.03);
+        for (double r = 1; r <= 5; r += 1.0) ring(p, r, ParticleTypes.END_ROD);
+        level(p).sendParticles(ParticleTypes.HAPPY_VILLAGER, p.getX(), p.getY() + 1, p.getZ(), 36, 1.0, 1.1, 1.0, 0.04);
+        level(p).sendParticles(ParticleTypes.GLOW, p.getX(), p.getY() + 1, p.getZ(), 30, 0.8, 0.9, 0.8, 0.05);
         sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.4f);
         return true;
     }
 
     private static boolean eblouissement(ServerPlayer p) {
         for (LivingEntity e : around(p, 6)) {
+            damage(p, e, 3f);
             e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 0));
             e.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100, 0));
         }
-        ring(p, 6, ParticleTypes.END_ROD);
-        level(p).sendParticles(ParticleTypes.FIREWORK, p.getX(), p.getEyeY(), p.getZ(), 40, 0.5, 0.5, 0.5, 0.2);
+        for (double r = 1; r <= 6; r += 1.0) ring(p, r, ParticleTypes.END_ROD);
+        level(p).sendParticles(ParticleTypes.FLASH, p.getX(), p.getEyeY(), p.getZ(), 1, 0, 0, 0, 0);
+        level(p).sendParticles(ParticleTypes.FIREWORK, p.getX(), p.getEyeY(), p.getZ(), 65, 0.8, 0.8, 0.8, 0.24);
         sound(p, SoundEvents.BEACON_ACTIVATE, 1.6f);
         return true;
     }
 
     private static boolean revelation(ServerPlayer p) {
         for (LivingEntity e : around(p, 24)) {
-            e.addEffect(new MobEffectInstance(MobEffects.GLOWING, 200, 0));
+            e.addEffect(new MobEffectInstance(MobEffects.GLOWING, 260, 0));
         }
         p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 600, 0));
-        level(p).sendParticles(ParticleTypes.GLOW, p.getX(), p.getY() + 1, p.getZ(), 40, 1.5, 1, 1.5, 0.02);
+        for (double r = 2; r <= 12; r += 2) ring(p, r, ParticleTypes.GLOW);
+        level(p).sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 1, p.getZ(), 65, 2.0, 1.2, 2.0, 0.05);
         sound(p, SoundEvents.ENCHANTMENT_TABLE_USE, 1.2f);
         return true;
     }
@@ -201,9 +282,9 @@ public final class SpellCaster {
             bar(p, Component.literal("Aucune cible à drainer.").withColor(0x888888));
             return false;
         }
-        line(p, hit.end(), BLOOD);
-        damage(p, hit.target(), 4f);
-        p.heal(4f);
+        animateBeam(p, hit, BLOOD, 6f, false, true);
+        level(p).sendParticles(ParticleTypes.CRIMSON_SPORE, p.getX(), p.getEyeY(), p.getZ(), 24, 0.2, 0.2, 0.2, 0.025);
+        impactBurst(p, hit.end(), BLOOD, 0.9);
         sound(p, SoundEvents.WARDEN_HEARTBEAT, 1.2f);
         return true;
     }
@@ -214,9 +295,9 @@ public final class SpellCaster {
             bar(p, Component.literal("Aucune cible pour la lame.").withColor(0x888888));
             return false;
         }
-        line(p, hit.end(), BLOOD);
-        damage(p, hit.target(), 8f);
-        level(p).sendParticles(ParticleTypes.DAMAGE_INDICATOR, hit.end().x, hit.end().y, hit.end().z, 6, 0.2, 0.2, 0.2, 0.1);
+        animateBeam(p, hit, BLOOD, 12f, false, false);
+        for (double r = 0.35; r <= 1.4; r += 0.35) ringAt(level(p), hit.end(), r, BLOOD);
+        level(p).sendParticles(ParticleTypes.DAMAGE_INDICATOR, hit.end().x, hit.end().y, hit.end().z, 14, 0.35, 0.35, 0.35, 0.18);
         sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f);
         return true;
     }
@@ -224,7 +305,9 @@ public final class SpellCaster {
     private static boolean pacteDeSang(ServerPlayer p) {
         p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 400, 1));
         p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 400, 0));
-        level(p).sendParticles(ParticleTypes.CRIMSON_SPORE, p.getX(), p.getY() + 1, p.getZ(), 50, 0.6, 0.9, 0.6, 0.02);
+        for (double r = 0.8; r <= 3.2; r += 0.8) ring(p, r, BLOOD);
+        level(p).sendParticles(ParticleTypes.CRIMSON_SPORE, p.getX(), p.getY() + 1, p.getZ(), 75, 0.8, 1.0, 0.8, 0.04);
+        level(p).sendParticles(ParticleTypes.DAMAGE_INDICATOR, p.getX(), p.getY() + 1, p.getZ(), 20, 0.6, 0.7, 0.6, 0.12);
         sound(p, SoundEvents.WARDEN_HEARTBEAT, 0.6f);
         return true;
     }
@@ -259,7 +342,7 @@ public final class SpellCaster {
         for (LivingEntity e : around(p, range)) {
             Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
             if (to.length() < 0.01 || to.normalize().dot(dir) < 0.82 || !p.hasLineOfSight(e)) continue;
-            damage(p, e, 6f);
+            damage(p, e, 10f);
             e.setRemainingFireTicks(Math.max(e.getRemainingFireTicks(), 120));
             if (blanc) {
                 e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + 120));
@@ -277,7 +360,7 @@ public final class SpellCaster {
                 bolt.setVisualOnly(true);
                 lvl.addFreshEntity(bolt);
             }
-            damage(p, first, 3f);
+            damage(p, first, 5f);
         }
 
         sound(p, SoundEvents.ENDER_DRAGON_SHOOT, blanc ? 1.3f : 0.8f);
@@ -287,7 +370,8 @@ public final class SpellCaster {
 
     private static boolean rugissement(ServerPlayer p, boolean blanc) {
         for (LivingEntity e : around(p, 8)) {
-            e.knockback(1.6, p.getX() - e.getX(), p.getZ() - e.getZ());
+            damage(p, e, 5f);
+            e.knockback(1.9, p.getX() - e.getX(), p.getZ() - e.getZ());
             e.hurtMarked = true;
             if (blanc) {
                 e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 3));
@@ -297,8 +381,8 @@ public final class SpellCaster {
                 e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 140, 1));
             }
         }
-        ring(p, 8, blanc ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK);
-        ring(p, 5, blanc ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME);
+        for (double r = 1; r <= 8; r += 0.7) ring(p, r, blanc ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK);
+        for (double r = 1; r <= 5; r += 0.8) ring(p, r, blanc ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME);
         level(p).sendParticles(blanc ? BLUE_EMBER : RED_EMBER, p.getX(), p.getEyeY(), p.getZ(), 40, 1.2, 0.6, 1.2, 0.05);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.5f, blanc ? 1.2f : 0.7f);
         return true;
@@ -314,12 +398,19 @@ public final class SpellCaster {
         for (LivingEntity e : around(p, 5)) {
             e.knockback(1.2, p.getX() - e.getX(), p.getZ() - e.getZ());
             e.hurtMarked = true;
-            if (blanc) e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
-            else damage(p, e, 3f);
+            if (blanc) {
+                damage(p, e, 5f);
+                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2));
+            } else {
+                damage(p, e, 7f);
+                e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0));
+            }
         }
         ServerLevel lvl = level(p);
-        lvl.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 40, 1.5, 0.2, 1.5, 0.08);
-        lvl.sendParticles(blanc ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1, p.getZ(), 40, 1.2, 0.8, 1.2, 0.05);
+        for (double r = 1; r <= 5; r += 0.7) ring(p, r, blanc ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK);
+        lvl.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 65, 1.8, 0.25, 1.8, 0.1);
+        lvl.sendParticles(blanc ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1, p.getZ(), 75, 1.4, 1.0, 1.4, 0.08);
+        lvl.sendParticles(blanc ? BLUE_EMBER : RED_EMBER, p.getX(), p.getY() + 1.2, p.getZ(), 45, 0.8, 1.0, 0.8, 0.06);
         if (!blanc) {
             for (int i = 0; i < 2; i++) {
                 LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(lvl);
