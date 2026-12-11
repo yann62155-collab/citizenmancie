@@ -94,23 +94,7 @@ public final class SpellGeometryRenderer {
                         e.x + Math.cos(a2) * r2, y2, e.z + Math.sin(a2) * r2, c, fade);
             }
             drawSpellSignature(buffer, matrix, e, fade, c);
-            if (e.spellId.contains("ailes_dragon")) {
-                boolean ice = e.spellId.endsWith("blanc");
-                float[] wing = ice ? new float[]{0.40F, 0.82F, 1.0F} : new float[]{0.70F, 0.16F, 1.0F};
-                for (int side : new int[]{-1, 1}) {
-                    for (int i = 0; i < 22; i++) {
-                        double q1 = i / 22.0, q2 = (i + 1) / 22.0;
-                        double x1 = side * (0.18 + q1 * 3.25);
-                        double x2 = side * (0.18 + q2 * 3.25);
-                        double y1 = 0.75 + Math.sin(q1 * Math.PI) * (ice ? 1.5 : 1.85);
-                        double y2 = 0.75 + Math.sin(q2 * Math.PI) * (ice ? 1.5 : 1.85);
-                        line(buffer, matrix, e.x + x1, e.y + y1, e.z - q1 * 0.8,
-                                e.x + x2, e.y + y2, e.z - q2 * 0.8, wing, fade);
-                        if (i % 3 == 0) line(buffer, matrix, e.x + x1, e.y + y1, e.z - q1 * 0.8,
-                                e.x + side * (0.18 + q1 * 3.0), e.y + y1 + 0.24, e.z - q1 * 1.05, wing, fade);
-                    }
-                }
-            }
+
         }
         var mesh = buffer.buildOrThrow();
         BufferUploader.drawWithShader(mesh);
