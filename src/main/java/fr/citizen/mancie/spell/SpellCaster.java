@@ -146,6 +146,111 @@ public final class SpellCaster {
                 lvl.sendParticles(i % 3 == 0 ? accent : main, pos.x, pos.y, pos.z, 2, spread * 0.12, spread * 0.12, spread * 0.12, 0.01);
             }
         }
+        // Signature dédiée à chaque sort : géométrie et mouvement propres, pas un simple halo générique.
+        switch (a.spellId) {
+            case "embrasement" -> {
+                // Anneau d'explosion qui s'étend au sol, avec gerbes verticales.
+                double wave = 0.6 + t * 5.2;
+                for (int i = 0; i < 64; i++) {
+                    double ang = Math.PI * 2 * i / 64.0;
+                    double x = center.x + Math.cos(ang) * wave;
+                    double z = center.z + Math.sin(ang) * wave;
+                    lvl.sendParticles(ParticleTypes.FLAME, x, center.y + 0.12, z, 2, 0.04, 0.16, 0.04, 0.025);
+                    if (i % 4 == 0) lvl.sendParticles(ParticleTypes.LAVA, x, center.y + 0.35, z, 1, 0, 0.22, 0, 0.01);
+                }
+            }
+            case "peau_de_braise" -> {
+                // Armure de braises en trois anneaux verticaux autour du corps.
+                for (int i = 0; i < 30; i++) {
+                    double ang = i * Math.PI * 2 / 30.0 + a.age * 0.2;
+                    double y = 0.2 + (i % 10) * 0.19;
+                    double r = 0.72 + 0.12 * Math.sin(a.age * 0.3 + i);
+                    lvl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, center.x + Math.cos(ang) * r,
+                            center.y + y, center.z + Math.sin(ang) * r, 1, 0, 0.025, 0, 0.006);
+                }
+            }
+            case "lumiere_guerisseuse" -> {
+                // Pluie d'étoiles dorées et croix de soin au-dessus du lanceur.
+                for (int i = 0; i < 16; i++) {
+                    double ang = i * Math.PI * 2 / 16.0 + a.age * 0.08;
+                    double r = 0.5 + (i % 4) * 0.35;
+                    lvl.sendParticles(ParticleTypes.END_ROD, center.x + Math.cos(ang) * r,
+                            center.y + 1.1 + (i % 3) * 0.28, center.z + Math.sin(ang) * r,
+                            1, 0, 0.025, 0, 0.005);
+                }
+                if (a.age % 3 == 0) lvl.sendParticles(ParticleTypes.HEART, center.x, center.y + 1.8, center.z, 1, 0, 0, 0, 0);
+            }
+            case "eblouissement" -> {
+                // Flash central et couronne d'éclats rayonnants.
+                for (int i = 0; i < 32; i++) {
+                    double ang = Math.PI * 2 * i / 32.0;
+                    double r = 0.4 + t * 4.8;
+                    Vec3 ray = center.add(Math.cos(ang) * r, 1.0 + Math.sin(ang * 3 + a.age) * 0.25,
+                            Math.sin(ang) * r);
+                    lvl.sendParticles(ParticleTypes.FIREWORK, ray.x, ray.y, ray.z, 1, 0, 0, 0, 0);
+                }
+            }
+            case "revelation" -> {
+                // Anneaux de détection concentriques, avec scintillements au niveau des entités révélées.
+                for (int i = 0; i < 40; i++) {
+                    double ang = Math.PI * 2 * i / 40.0;
+                    double r = 1.0 + t * 11.0;
+                    lvl.sendParticles(ParticleTypes.GLOW, center.x + Math.cos(ang) * r,
+                            center.y + 0.1, center.z + Math.sin(ang) * r, 1, 0, 0.02, 0, 0);
+                }
+            }
+            case "pacte_de_sang" -> {
+                // Trois anneaux rouges tournants, avec particules qui remontent comme une offrande.
+                for (int ring = 0; ring < 3; ring++) {
+                    double r = 0.8 + ring * 0.72;
+                    for (int i = 0; i < 24; i++) {
+                        double ang = Math.PI * 2 * i / 24.0 + a.age * (ring % 2 == 0 ? 0.12 : -0.1);
+                        lvl.sendParticles(BLOOD, center.x + Math.cos(ang) * r,
+                                center.y + 0.12 + ring * 0.24, center.z + Math.sin(ang) * r, 1, 0, 0, 0, 0);
+                    }
+                }
+            }
+            case "ailes_dragon_blanc", "ailes_dragon_noir" -> {
+                // Deux arcs symétriques évoquant l'ouverture des ailes dans le dos.
+                boolean white = a.spellId.endsWith("blanc");
+                for (int side : new int[]{-1, 1}) {
+                    for (int i = 0; i <= 18; i++) {
+                        double q = i / 18.0;
+                        double x = side * (0.25 + q * 3.2);
+                        double y = 0.7 + Math.sin(q * Math.PI) * (white ? 1.7 : 2.0);
+                        double z = -0.35 - q * 0.8;
+                        Vec3 wing = center.add(x, y, z);
+                        ParticleOptions feather = white ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK;
+                        lvl.sendParticles(feather, wing.x, wing.y, wing.z, 2, 0.025, 0.025, 0.025, 0.006);
+                        if (i % 3 == 0) lvl.sendParticles(white ? BLUE_EMBER : RED_EMBER,
+                                wing.x, wing.y, wing.z, 1, 0, 0, 0, 0);
+                    }
+                }
+            }
+            case "rugissement_dragon_blanc", "rugissement_dragon_noir" -> {
+                // Onde de choc horizontale qui s'élargit autour du dragon.
+                boolean white = a.spellId.endsWith("blanc");
+                double wave = 0.5 + t * 8.0;
+                for (int i = 0; i < 56; i++) {
+                    double ang = Math.PI * 2 * i / 56.0;
+                    double x = center.x + Math.cos(ang) * wave;
+                    double z = center.z + Math.sin(ang) * wave;
+                    lvl.sendParticles(white ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK,
+                            x, center.y + 0.18, z, 1, 0, 0.05, 0, 0.005);
+                }
+            }
+            case "drain_de_sang", "lame_de_sang" -> {
+                // Pulsations écarlates autour de la ligne de visée.
+                Vec3 end = center.add(a.direction.scale(a.spellId.equals("drain_de_sang") ? 8.0 : 11.0));
+                for (int i = 0; i < 9; i++) {
+                    double q = (i + (a.age % 3) * 0.33) / 9.0;
+                    Vec3 pnt = center.add(0, 1.0, 0).lerp(end.add(0, 1.0, 0), q);
+                    lvl.sendParticles(BLOOD, pnt.x, pnt.y, pnt.z, 2, 0.04, 0.04, 0.04, 0.01);
+                }
+            }
+            default -> { }
+        }
+
         // Les écoles primordiales reçoivent une signature plus spectaculaire.
         if (a.spellId.contains("dragon_noir")) {
             for (int bolt = 0; bolt < 5; bolt++) {
