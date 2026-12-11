@@ -37,7 +37,10 @@ public final class ServerEvents {
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (event.getEntity() instanceof ServerPlayer p && p.tickCount % 20 == 0) ManaSystem.tickSecond(p);
+        if (event.getEntity() instanceof ServerPlayer p) {
+            SpellCaster.tick(p);
+            if (p.tickCount % 20 == 0) ManaSystem.tickSecond(p);
+        }
     }
 
     @SubscribeEvent
