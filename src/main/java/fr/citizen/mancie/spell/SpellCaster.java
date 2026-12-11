@@ -220,7 +220,7 @@ public final class SpellCaster {
         for (double r = 1; r <= 5; r += 0.8) ring(p, r, ParticleTypes.FLAME);
         lvl.sendParticles(ParticleTypes.LAVA, p.getX(), p.getY() + 0.5, p.getZ(), 36, 2.5, 0.45, 2.5, 0.02);
         lvl.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getY() + 0.5, p.getZ(), 28, 2.2, 0.3, 2.2, 0.015);
-        sound(p, SoundEvents.GENERIC_EXPLODE, 0.85f);
+        sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.85f);
         return true;
     }
 
