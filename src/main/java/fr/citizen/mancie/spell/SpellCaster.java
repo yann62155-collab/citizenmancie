@@ -89,13 +89,40 @@ public final class SpellCaster {
             }
         }
 
-        // Cercle qui se déploie progressivement sous le lanceur.
-        double radius = 0.35 + t * 2.2;
-        for (int i = 0; i < 20; i++) {
-            double angle = (Math.PI * 2 * i / 20.0) + a.age * 0.16;
+        // Sceau magique à plusieurs anneaux : contour, anneau intérieur et marques runiques.
+        double radius = 0.45 + t * 2.65;
+        double inner = radius * 0.62;
+        for (int i = 0; i < 72; i++) {
+            double angle = Math.PI * 2 * i / 72.0;
             double x = center.x + Math.cos(angle) * radius;
             double z = center.z + Math.sin(angle) * radius;
-            lvl.sendParticles(main, x, center.y + 0.08, z, 1, 0, 0.025, 0, 0);
+            lvl.sendParticles(main, x, center.y + 0.06, z, 1, 0, 0.012, 0, 0);
+            if (i % 2 == 0) {
+                double ix = center.x + Math.cos(-angle - a.age * 0.035) * inner;
+                double iz = center.z + Math.sin(-angle - a.age * 0.035) * inner;
+                lvl.sendParticles(accent, ix, center.y + 0.075, iz, 1, 0, 0.01, 0, 0);
+            }
+        }
+        // Douze sceaux lumineux disposés comme des glyphes autour du cercle.
+        for (int i = 0; i < 12; i++) {
+            double angle = Math.PI * 2 * i / 12.0 + a.age * 0.018;
+            double gx = center.x + Math.cos(angle) * radius;
+            double gz = center.z + Math.sin(angle) * radius;
+            double tx = -Math.sin(angle), tz = Math.cos(angle);
+            for (int mark = -1; mark <= 1; mark++) {
+                double offset = mark * 0.105;
+                lvl.sendParticles(accent, gx + tx * offset, center.y + 0.09, gz + tz * offset,
+                        1, 0, 0.012, 0, 0);
+            }
+            // Un rayon relie chaque glyphe à l'anneau intérieur.
+            if (i % 2 == 0) {
+                Vec3 spoke = new Vec3(-Math.cos(angle), 0, -Math.sin(angle));
+                Vec3 point = new Vec3(gx, center.y + 0.08, gz);
+                for (int s = 1; s <= 4; s++) {
+                    Vec3 mark = point.add(spoke.scale(radius * 0.38 * s / 4.0));
+                    lvl.sendParticles(main, mark.x, mark.y, mark.z, 1, 0, 0, 0, 0);
+                }
+            }
         }
 
         // Colonne/spirale d'énergie autour du joueur pendant l'incantation.
@@ -119,9 +146,34 @@ public final class SpellCaster {
                 lvl.sendParticles(i % 3 == 0 ? accent : main, pos.x, pos.y, pos.z, 2, spread * 0.12, spread * 0.12, spread * 0.12, 0.01);
             }
         }
+        // Les écoles primordiales reçoivent une signature plus spectaculaire.
+        if (a.spellId.contains("dragon_noir")) {
+            for (int bolt = 0; bolt < 5; bolt++) {
+                double angle = bolt * Math.PI * 2 / 5.0 + a.age * 0.31;
+                double r = 0.7 + t * 2.1;
+                Vec3 from = center.add(Math.cos(angle) * r, 0.25, Math.sin(angle) * r);
+                Vec3 to = center.add(Math.cos(angle + 0.42) * (r + 0.8), 1.5 + (bolt % 2) * 0.45,
+                        Math.sin(angle + 0.42) * (r + 0.8));
+                for (int step = 0; step < 7; step++) {
+                    double q = step / 6.0;
+                    Vec3 pnt = from.lerp(to, q).add(0, Math.sin(q * Math.PI * 5 + a.age) * 0.12, 0);
+                    lvl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pnt.x, pnt.y, pnt.z, 1, 0, 0, 0, 0);
+                }
+            }
+        } else if (a.spellId.contains("dragon_blanc")) {
+            for (int flake = 0; flake < 18; flake++) {
+                double angle = flake * 2.399 + a.age * 0.12;
+                double r = 0.35 + (flake % 6) * 0.36;
+                lvl.sendParticles(ParticleTypes.SNOWFLAKE, center.x + Math.cos(angle) * r,
+                        center.y + 0.25 + (flake % 4) * 0.38, center.z + Math.sin(angle) * r,
+                        1, 0.015, 0.025, 0.015, 0.005);
+            }
+        }
+
         if (a.age == 14) {
-            lvl.sendParticles(accent, center.x, center.y + 1, center.z, 32, 0.8, 0.9, 0.8, 0.06);
-            lvl.sendParticles(main, center.x, center.y + 0.15, center.z, 24, 1.1, 0.08, 1.1, 0.025);
+            lvl.sendParticles(accent, center.x, center.y + 1, center.z, 48, 0.9, 1.0, 0.9, 0.08);
+            lvl.sendParticles(main, center.x, center.y + 0.15, center.z, 36, 1.3, 0.08, 1.3, 0.035);
+            lvl.sendParticles(ParticleTypes.FLASH, center.x, center.y + 1.0, center.z, 1, 0, 0, 0, 0);
         }
     }
 
