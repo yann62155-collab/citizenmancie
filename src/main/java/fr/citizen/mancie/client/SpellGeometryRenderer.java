@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import fr.citizen.mancie.CitizenMancie;
@@ -18,7 +19,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
-import java.util.Iterator;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -32,9 +32,11 @@ public final class SpellGeometryRenderer {
     private SpellGeometryRenderer() {}
 
     public static void add(double x, double y, double z, String spellId) {
-        EFFECTS.add(new Effect(x, y, z, spellId));
+        EFFECTS.add(new Effect(x, y, z, spellId == null ? "" : spellId));
         while (EFFECTS.size() > 32) EFFECTS.remove(0);
     }
+
+    private static boolean warned = false;
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
@@ -42,25 +44,30 @@ public final class SpellGeometryRenderer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) { EFFECTS.clear(); return; }
 
-        Camera camera = event.getCamera();
-        Vec3 cam = camera.getPosition();
+        // CORRECTIF CRASH : on retire les effets terminés AVANT de dessiner.
+        // Avant, le dernier effet expiré laissait le tampon vide et buildOrThrow() faisait crasher le jeu.
+        EFFECTS.removeIf(e -> e.ageTicks() > 34);
+        java.util.List<Effect> alive = java.util.List.copyOf(EFFECTS);
+        if (alive.isEmpty()) return;
+
         var poseStack = event.getPoseStack();
         poseStack.pushPose();
-        poseStack.translate(-cam.x, -cam.y, -cam.z);
-        Matrix4f matrix = poseStack.last().pose();
+        try {
+            Camera camera = event.getCamera();
+            Vec3 cam = camera.getPosition();
+            poseStack.translate(-cam.x, -cam.y, -cam.z);
+            Matrix4f matrix = poseStack.last().pose();
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.lineWidth(2.2F);
-        BufferBuilder buffer = Tesselator.getInstance().begin(
-                VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableCull();
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.lineWidth(2.2F);
+            BufferBuilder buffer = Tesselator.getInstance().begin(
+                    VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
-        Iterator<Effect> it = EFFECTS.iterator();
-        for (Effect e : EFFECTS) {
-            e.age++;
-            if (e.age > 34) { EFFECTS.remove(e); continue; }
+        for (Effect e : alive) {
+            e.age = e.ageTicks();
             float fade = Math.max(0.08F, 1.0F - e.age / 36.0F);
             float progress = Math.min(1.0F, e.age / 12.0F);
             float radius = 0.8F + progress * 2.4F;
@@ -111,12 +118,22 @@ public final class SpellGeometryRenderer {
                 }
             }
         }
-        var mesh = buffer.buildOrThrow();
-        BufferUploader.drawWithShader(mesh);
-        RenderSystem.lineWidth(1.0F);
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
-        poseStack.popPose();
+            // build() renvoie null si rien n'a été dessiné : jamais de crash sur un tampon vide
+            MeshData mesh = buffer.build();
+            if (mesh != null) BufferUploader.drawWithShader(mesh);
+        } catch (RuntimeException ex) {
+            // un effet visuel ne doit jamais faire crasher le jeu
+            EFFECTS.clear();
+            if (!warned) {
+                warned = true;
+                CitizenMancie.LOGGER.error("[Citizen Mancie] Erreur de rendu des effets de sorts (effets désactivés pour cette frame)", ex);
+            }
+        } finally {
+            RenderSystem.lineWidth(1.0F);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+            poseStack.popPose();
+        }
     }
 
     private static void ring(BufferBuilder b, Matrix4f m, double x, double y, double z,
@@ -148,9 +165,14 @@ public final class SpellGeometryRenderer {
     private static final class Effect {
         final double x, y, z;
         final String spellId;
+        final long start = System.currentTimeMillis();
         int age;
         Effect(double x, double y, double z, String spellId) {
             this.x = x; this.y = y; this.z = z; this.spellId = spellId;
+        }
+        /** Âge en ticks (20/s), indépendant du nombre d'images par seconde. */
+        int ageTicks() {
+            return (int) ((System.currentTimeMillis() - start) / 50L);
         }
     }
 }

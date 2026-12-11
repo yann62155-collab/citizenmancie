@@ -58,9 +58,14 @@ public final class SpellCaster {
         VISUAL_ANIMATIONS.put(p.getUUID(), new VisualAnimation(level(p), spell.id(),
                 p.position().add(0, 0.15, 0), p.getLookAngle()));
         Vec3 visualOrigin = p.position().add(0, 0.15, 0);
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersNear(
-                level(p), null, visualOrigin.x, visualOrigin.y, visualOrigin.z, 64.0,
-                new SpellVisualPayload(visualOrigin.x, visualOrigin.y, visualOrigin.z, spell.id()));
+        // CORRECTIF : n'envoyer l'effet qu'aux joueurs qui ont le mod (sinon erreur réseau pour
+        // les joueurs console / sans le mod, ou avec une ancienne version du .jar).
+        SpellVisualPayload payload = new SpellVisualPayload(visualOrigin.x, visualOrigin.y, visualOrigin.z, spell.id());
+        for (ServerPlayer viewer : level(p).players()) {
+            if (viewer.distanceToSqr(visualOrigin) > 64.0 * 64.0) continue;
+            if (!viewer.connection.hasChannel(SpellVisualPayload.TYPE)) continue;
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(viewer, payload);
+        }
     }
 
     private static void tickVisualAnimation(ServerPlayer p) {
