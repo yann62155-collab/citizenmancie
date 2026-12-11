@@ -39,6 +39,91 @@ public final class SpellCaster {
     private static final DustParticleOptions BLOOD = new DustParticleOptions(new Vector3f(0.55f, 0.02f, 0.05f), 1.2f);
     private static final Map<UUID, Map<String, Integer>> COOLDOWNS = new HashMap<>();
     private static final Map<UUID, BeamAnimation> BEAM_ANIMATIONS = new HashMap<>();
+    private static final Map<UUID, VisualAnimation> VISUAL_ANIMATIONS = new HashMap<>();
+
+    private static final class VisualAnimation {
+        final ServerLevel level;
+        final String spellId;
+        final Vec3 origin;
+        final Vec3 direction;
+        int age;
+        VisualAnimation(ServerLevel level, String spellId, Vec3 origin, Vec3 direction) {
+            this.level = level; this.spellId = spellId; this.origin = origin; this.direction = direction;
+        }
+    }
+
+    /** Déclenche une séquence visuelle dédiée à chaque sort, sans modifier ses dégâts ni son coût. */
+    private static void startVisualAnimation(ServerPlayer p, Spell spell) {
+        VISUAL_ANIMATIONS.put(p.getUUID(), new VisualAnimation(level(p), spell.id(),
+                p.position().add(0, 0.15, 0), p.getLookAngle()));
+    }
+
+    private static void tickVisualAnimation(ServerPlayer p) {
+        VisualAnimation a = VISUAL_ANIMATIONS.get(p.getUUID());
+        if (a == null) return;
+        a.age++;
+        if (a.age > 14 || a.level != p.serverLevel()) {
+            VISUAL_ANIMATIONS.remove(p.getUUID());
+            return;
+        }
+        double t = a.age / 14.0;
+        Vec3 center = a.origin;
+        ServerLevel lvl = a.level;
+        ParticleOptions main;
+        ParticleOptions accent;
+        switch (a.spellId) {
+            case "trait_de_feu", "embrasement", "peau_de_braise" -> {
+                main = ParticleTypes.FLAME; accent = ParticleTypes.SOUL_FIRE_FLAME;
+            }
+            case "lumiere_guerisseuse", "eblouissement", "revelation" -> {
+                main = ParticleTypes.END_ROD; accent = ParticleTypes.GLOW;
+            }
+            case "drain_de_sang", "lame_de_sang", "pacte_de_sang" -> {
+                main = BLOOD; accent = ParticleTypes.CRIMSON_SPORE;
+            }
+            case "souffle_dragon_blanc", "rugissement_dragon_blanc", "ailes_dragon_blanc" -> {
+                main = ParticleTypes.SNOWFLAKE; accent = BLUE_EMBER;
+            }
+            default -> {
+                main = ParticleTypes.ELECTRIC_SPARK; accent = RED_EMBER;
+            }
+        }
+
+        // Cercle qui se déploie progressivement sous le lanceur.
+        double radius = 0.35 + t * 2.2;
+        for (int i = 0; i < 20; i++) {
+            double angle = (Math.PI * 2 * i / 20.0) + a.age * 0.16;
+            double x = center.x + Math.cos(angle) * radius;
+            double z = center.z + Math.sin(angle) * radius;
+            lvl.sendParticles(main, x, center.y + 0.08, z, 1, 0, 0.025, 0, 0);
+        }
+
+        // Colonne/spirale d'énergie autour du joueur pendant l'incantation.
+        for (int i = 0; i < 5; i++) {
+            double angle = a.age * 0.48 + i * (Math.PI * 2 / 5.0);
+            double y = 0.25 + ((a.age * 0.19 + i * 0.28) % 1.8);
+            double x = center.x + Math.cos(angle) * (0.45 + y * 0.12);
+            double z = center.z + Math.sin(angle) * (0.45 + y * 0.12);
+            lvl.sendParticles(i % 2 == 0 ? main : accent, x, center.y + y, z, 1, 0.015, 0.025, 0.015, 0.005);
+        }
+
+        // Les souffles projettent une vague animée vers l'avant ; les autres sorts
+        // terminent par une impulsion lumineuse autour du lanceur.
+        if (a.spellId.startsWith("souffle_dragon_")) {
+            for (int i = 0; i < 7; i++) {
+                double d = 0.8 + t * 8.5 + i * 0.22;
+                double spread = 0.12 + d * 0.095;
+                Vec3 pos = center.add(0, 1.0, 0).add(a.direction.scale(d));
+                double side = Math.sin(a.age * 0.8 + i) * spread;
+                pos = pos.add(-a.direction.z * side, Math.cos(a.age + i) * spread * 0.45, a.direction.x * side);
+                lvl.sendParticles(i % 3 == 0 ? accent : main, pos.x, pos.y, pos.z, 2, spread * 0.12, spread * 0.12, spread * 0.12, 0.01);
+            }
+        }
+        if (a.age == 14) {
+            lvl.sendParticles(accent, center.x, center.y + 1, center.z, 32, 0.8, 0.9, 0.8, 0.06);
+            lvl.sendParticles(main, center.x, center.y + 0.15, center.z, 24, 1.1, 0.08, 1.1, 0.025);
+        }
+    }
 
     private static final class BeamAnimation {
         final ServerLevel level;
@@ -64,32 +149,32 @@ public final class SpellCaster {
         }
     }
 
-    /** Progression visuelle sur 7 ticks : le rayon traverse réellement l'espace avant l'impact. */
+    /** Animations progressives des rayons et des effets de chaque sort. */
     public static void tick(ServerPlayer player) {
         BeamAnimation animation = BEAM_ANIMATIONS.get(player.getUUID());
-        if (animation == null) return;
-        animation.age++;
-        double progress = Math.min(1.0, animation.age / 7.0);
-        Vec3 delta = animation.end.subtract(animation.start);
-        double previous = (animation.age - 1) / 7.0;
-        for (double t = previous; t <= progress; t += 0.035) {
-            Vec3 pos = animation.start.add(delta.scale(t));
-            animation.level.sendParticles(animation.particle, pos.x, pos.y, pos.z, 2, 0.035, 0.035, 0.035, 0.01);
-            if (animation.age >= 4 && animation.age <= 7) {
-                animation.level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, 1, 0.02, 0.02, 0.02, 0.005);
+        if (animation != null) {
+            animation.age++;
+            double progress = Math.min(1.0, animation.age / 7.0);
+            Vec3 delta = animation.end.subtract(animation.start);
+            double previous = (animation.age - 1) / 7.0;
+            for (double t = previous; t <= progress; t += 0.035) {
+                Vec3 pos = animation.start.add(delta.scale(t));
+                animation.level.sendParticles(animation.particle, pos.x, pos.y, pos.z, 2, 0.035, 0.035, 0.035, 0.01);
+                if (animation.age >= 4) animation.level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, 1, 0.02, 0.02, 0.02, 0.005);
+            }
+            if (animation.age >= 7) {
+                BEAM_ANIMATIONS.remove(player.getUUID());
+                Vec3 impact = animation.end;
+                animation.level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 1, 0, 0, 0, 0);
+                animation.level.sendParticles(ParticleTypes.CRIT, impact.x, impact.y, impact.z, 18, 0.35, 0.35, 0.35, 0.2);
+                if (animation.target != null && animation.target.isAlive()) {
+                    damage(player, animation.target, animation.damage);
+                    if (animation.burn) animation.target.setRemainingFireTicks(Math.max(100, animation.target.getRemainingFireTicks()));
+                    if (animation.healCaster) player.heal(animation.damage);
+                }
             }
         }
-        if (animation.age >= 7) {
-            BEAM_ANIMATIONS.remove(player.getUUID());
-            Vec3 impact = animation.end;
-            animation.level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z, 1, 0, 0, 0, 0);
-            animation.level.sendParticles(ParticleTypes.CRIT, impact.x, impact.y, impact.z, 18, 0.35, 0.35, 0.35, 0.2);
-            if (animation.target != null && animation.target.isAlive()) {
-                damage(player, animation.target, animation.damage);
-                if (animation.burn) animation.target.setRemainingFireTicks(Math.max(100, animation.target.getRemainingFireTicks()));
-                if (animation.healCaster) player.heal(animation.damage);
-            }
-        }
+        tickVisualAnimation(player);
     }
 
     private static void animateBeam(ServerPlayer p, Hit hit, ParticleOptions particle,
@@ -170,6 +255,7 @@ public final class SpellCaster {
             case AILES_DRAGON_NOIR -> ailes(p, false);
         };
         if (!ok) return;
+        startVisualAnimation(p, s);
 
         if (s.healthCost() > 0 && !p.isCreative()) {
             p.setHealth(Math.max(1f, p.getHealth() - s.healthCost()));
@@ -196,6 +282,8 @@ public final class SpellCaster {
 
     public static void clear(UUID id) {
         COOLDOWNS.remove(id);
+        BEAM_ANIMATIONS.remove(id);
+        VISUAL_ANIMATIONS.remove(id);
     }
 
     // ------------------------------------------------------------------ Pyromancie
