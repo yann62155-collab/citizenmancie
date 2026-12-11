@@ -1,6 +1,7 @@
 package fr.citizen.mancie.spell;
 
 import fr.citizen.mancie.network.ModNetwork;
+import fr.citizen.mancie.network.SpellVisualPayload;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -56,6 +57,10 @@ public final class SpellCaster {
     private static void startVisualAnimation(ServerPlayer p, Spell spell) {
         VISUAL_ANIMATIONS.put(p.getUUID(), new VisualAnimation(level(p), spell.id(),
                 p.position().add(0, 0.15, 0), p.getLookAngle()));
+        Vec3 visualOrigin = p.position().add(0, 0.15, 0);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersNear(
+                level(p), null, visualOrigin.x, visualOrigin.y, visualOrigin.z, 64.0,
+                new SpellVisualPayload(visualOrigin.x, visualOrigin.y, visualOrigin.z, spell.id()));
     }
 
     private static void tickVisualAnimation(ServerPlayer p) {
