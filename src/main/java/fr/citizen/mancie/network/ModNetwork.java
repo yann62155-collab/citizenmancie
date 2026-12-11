@@ -5,6 +5,7 @@ import fr.citizen.mancie.spell.ManaSystem;
 import fr.citizen.mancie.spell.ModAttachments;
 import fr.citizen.mancie.spell.Spell;
 import fr.citizen.mancie.spell.SpellCaster;
+import fr.citizen.mancie.network.SpellVisualPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -28,6 +29,9 @@ public final class ModNetwork {
 
         r.playToClient(ManaPayload.TYPE, ManaPayload.STREAM_CODEC,
                 (p, ctx) -> ClientSpellData.setMana(p.mana(), p.max()));
+
+        r.playToClient(SpellVisualPayload.TYPE, SpellVisualPayload.STREAM_CODEC,
+                (p, ctx) -> SpellVisualPayload.handle(p));
 
         r.playToServer(CastSpellPayload.TYPE, CastSpellPayload.STREAM_CODEC,
                 (p, ctx) -> {
