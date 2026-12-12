@@ -100,23 +100,8 @@ public final class SpellGeometryRenderer {
                 line(buffer, matrix, e.x + Math.cos(a1) * r1, y1, e.z + Math.sin(a1) * r1,
                         e.x + Math.cos(a2) * r2, y2, e.z + Math.sin(a2) * r2, c, fade);
             }
-            if (e.spellId.contains("ailes_dragon")) {
-                boolean ice = e.spellId.endsWith("blanc");
-                float[] wing = ice ? new float[]{0.40F, 0.82F, 1.0F} : new float[]{0.70F, 0.16F, 1.0F};
-                for (int side : new int[]{-1, 1}) {
-                    for (int i = 0; i < 22; i++) {
-                        double q1 = i / 22.0, q2 = (i + 1) / 22.0;
-                        double x1 = side * (0.18 + q1 * 3.25);
-                        double x2 = side * (0.18 + q2 * 3.25);
-                        double y1 = 0.75 + Math.sin(q1 * Math.PI) * (ice ? 1.5 : 1.85);
-                        double y2 = 0.75 + Math.sin(q2 * Math.PI) * (ice ? 1.5 : 1.85);
-                        line(buffer, matrix, e.x + x1, e.y + y1, e.z - q1 * 0.8,
-                                e.x + x2, e.y + y2, e.z - q2 * 0.8, wing, fade);
-                        if (i % 3 == 0) line(buffer, matrix, e.x + x1, e.y + y1, e.z - q1 * 0.8,
-                                e.x + side * (0.18 + q1 * 3.0), e.y + y1 + 0.24, e.z - q1 * 1.05, wing, fade);
-                    }
-                }
-            }
+            drawSpellSignature(buffer, matrix, e, fade, c);
+
         }
             // build() renvoie null si rien n'a été dessiné : jamais de crash sur un tampon vide
             MeshData mesh = buffer.build();
@@ -133,6 +118,145 @@ public final class SpellGeometryRenderer {
             RenderSystem.enableCull();
             RenderSystem.disableBlend();
             poseStack.popPose();
+        }
+    }
+
+
+    /** Géométrie 3D dédiée à chaque sort : ces formes complètent le sceau commun. */
+    private static void drawSpellSignature(BufferBuilder b, Matrix4f m, Effect e, float fade, float[] c) {
+        double x = e.x, y = e.y, z = e.z;
+        float pulse = 0.75F + 0.25F * (float)Math.sin(e.age * 0.24);
+        float a = fade * pulse;
+        switch (e.spellId) {
+            case "trait_de_feu" -> {
+                // Lance de feu : trois arêtes torsadées convergent vers une pointe.
+                for (int i = 0; i < 3; i++) {
+                    double ang = i * Math.PI * 2 / 3 + e.age * 0.06;
+                    double sx = Math.cos(ang) * 0.38, sy = Math.sin(ang) * 0.38;
+                    line(b,m,x+sx,y+0.45+sy,z+0.2,x+sx*0.35,y+0.45+sy*0.35,z+2.7,c,a);
+                    line(b,m,x+sx*0.35,y+0.45+sy*0.35,z+2.7,x,y+0.45,z+3.35,c,a);
+                }
+                ring(b,m,x,y+0.45,z+1.1,0.42F,32,c,a);
+                ring(b,m,x,y+0.45,z+2.1,0.25F,24,c,a);
+            }
+            case "embrasement" -> {
+                // Couronne d'explosion et colonnes verticales.
+                ring(b,m,x,y+0.12,z,2.7F,96,c,a);
+                for(int i=0;i<16;i++){
+                    double q=i*Math.PI*2/16+e.age*0.025, dx=Math.cos(q), dz=Math.sin(q);
+                    line(b,m,x+dx*1.1,y+0.15,z+dz*1.1,x+dx*1.1,y+2.1,z+dz*1.1,c,a);
+                    line(b,m,x+dx*1.1,y+2.1,z+dz*1.1,x+dx*1.65,y+1.45,z+dz*1.65,c,a);
+                }
+            }
+            case "peau_de_braise" -> {
+                // Armure sphérique en méridiens et parallèles.
+                for(int j=0;j<5;j++){
+                    double ang=j*Math.PI/5+e.age*0.025;
+                    for(int i=0;i<48;i++){
+                        double p1=Math.PI*i/48, p2=Math.PI*(i+1)/48;
+                        double r1=0.82*Math.sin(p1), r2=0.82*Math.sin(p2);
+                        line(b,m,x+Math.cos(ang)*r1,y+0.95+0.95*Math.cos(p1),z+Math.sin(ang)*r1,
+                            x+Math.cos(ang)*r2,y+0.95+0.95*Math.cos(p2),z+Math.sin(ang)*r2,c,a);
+                    }
+                }
+                for(int j=1;j<5;j++) ring(b,m,x,y+0.95+(j-2.5)*0.34,z,(float)(0.82*Math.sin(j*Math.PI/5)),48,c,a);
+            }
+            case "lumiere_guerisseuse" -> {
+                // Croix volumétrique et quatre orbites d'étoiles.
+                line(b,m,x-1.5,y+1.0,z,x+1.5,y+1.0,z,c,a);
+                line(b,m,x,y-0.1,z,x,y+2.1,z,c,a);
+                line(b,m,x,y+1.0,z-1.1,x,y+1.0,z+1.1,c,a);
+                for(int i=0;i<4;i++){
+                    double q=e.age*0.08+i*Math.PI/2;
+                    double ox=Math.cos(q)*1.25, oz=Math.sin(q)*1.25;
+                    line(b,m,x+ox-0.18,y+1.25,z+oz,x+ox+0.18,y+1.25,z+oz,c,a);
+                    line(b,m,x+ox,y+1.07,z+oz,x+ox,y+1.43,z+oz,c,a);
+                }
+            }
+            case "eblouissement" -> {
+                // Étoile à douze rayons sur plusieurs plans.
+                for(int i=0;i<12;i++){
+                    double q=i*Math.PI/6+e.age*0.018;
+                    double dx=Math.cos(q), dz=Math.sin(q);
+                    line(b,m,x-dx*0.25,y+1.0-dz*0.25,z-dz*0.25,
+                        x+dx*3.1,y+1.0+Math.sin(q*3)*0.35,z+dz*3.1,c,a);
+                    line(b,m,x,y+0.2,z,x+dx*1.7,y+1.0+dz*0.8,z+dz*1.7,c,a);
+                }
+            }
+            case "revelation" -> {
+                // Sphères concentriques qui évoquent une onde de détection.
+                for(int j=0;j<4;j++){
+                    float r=0.65F+j*0.52F;
+                    ring(b,m,x,y+0.9,z,r,64,c,a);
+                    for(int i=0;i<32;i++){
+                        double q=i*Math.PI/16+e.age*0.012;
+                        double px=x+Math.cos(q)*r, pz=z+Math.sin(q)*r;
+                        line(b,m,px,y+0.9-r*0.35,pz,px,y+0.9+r*0.35,pz,c,a);
+                    }
+                }
+            }
+            case "drain_de_sang" -> {
+                // Six rubans aspirés vers le cœur du sceau.
+                for(int i=0;i<6;i++){
+                    double q=i*Math.PI/3+e.age*0.035;
+                    double sx=Math.cos(q)*2.8, sz=Math.sin(q)*2.8;
+                    line(b,m,x+sx,y+0.15,z+sz,x+sx*0.55,y+1.1,z+sz*0.55,c,a);
+                    line(b,m,x+sx*0.55,y+1.1,z+sz*0.55,x,y+0.8,z,c,a);
+                }
+            }
+            case "lame_de_sang" -> {
+                // Lame verticale avec garde et pointe.
+                line(b,m,x,y+0.1,z,x,y+3.0,z,c,a);
+                line(b,m,x-0.65,y+0.55,z,x+0.65,y+0.55,z,c,a);
+                line(b,m,x,y+3.0,z,x-0.28,y+2.35,z+0.12,c,a);
+                line(b,m,x,y+3.0,z,x+0.28,y+2.35,z-0.12,c,a);
+                line(b,m,x-0.65,y+0.55,z,x-0.38,y+0.25,z,c,a);
+                line(b,m,x+0.65,y+0.55,z,x+0.38,y+0.25,z,c,a);
+            }
+            case "pacte_de_sang" -> {
+                // Trois anneaux orbitaux inclinés autour du lanceur.
+                for(int j=0;j<3;j++){
+                    double tilt=j*Math.PI/3+e.age*0.018;
+                    for(int i=0;i<64;i++){
+                        double p1=i*Math.PI*2/64, p2=(i+1)*Math.PI*2/64;
+                        double x1=Math.cos(p1)*1.65, z1=Math.sin(p1)*1.65;
+                        double x2=Math.cos(p2)*1.65, z2=Math.sin(p2)*1.65;
+                        line(b,m,x+x1,y+1.0+Math.sin(tilt)*z1,z+Math.cos(tilt)*z1,
+                            x+x2,y+1.0+Math.sin(tilt)*z2,z+Math.cos(tilt)*z2,c,a);
+                    }
+                }
+            }
+            case "souffle_dragon_blanc", "souffle_dragon_noir" -> {
+                // Cône de souffle composé de trois arêtes et de cercles transversaux.
+                for(int i=0;i<3;i++){
+                    double q=i*Math.PI*2/3+e.age*0.02;
+                    line(b,m,x,y+1.0,z,x+Math.cos(q)*2.3,y+1.0+Math.sin(q)*2.3,z+3.2,c,a);
+                }
+                for(int j=1;j<=5;j++){
+                    double d=j/5.0;
+                    ring(b,m,x,y+1.0,z+(float)(d*3.2),(float)(d*2.3),48,c,a);
+                }
+            }
+            case "rugissement_dragon_blanc", "rugissement_dragon_noir" -> {
+                // Trois ondes de choc verticales et sphériques.
+                for(int j=0;j<3;j++){
+                    float r=1.0F+j*0.75F+(e.age%8)*0.035F;
+                    ring(b,m,x,y+0.15F+j*0.42F,z,r,64,c,a);
+                    ring(b,m,x,y+1.0F,z,r*0.72F,64,c,a);
+                }
+            }
+            case "ailes_dragon_blanc", "ailes_dragon_noir" -> {
+                // L'arc des ailes est complété par des nervures géométriques propres.
+                for(int side:new int[]{-1,1}){
+                    for(int i=0;i<8;i++){
+                        double q=i/8.0;
+                        double wx=side*(0.2+q*3.0), wy=0.8+Math.sin(q*Math.PI)*1.6;
+                        line(b,m,x+side*0.2,y+0.85,z,x+wx,y+wy,z-q*0.9,c,a);
+                        line(b,m,x+wx,y+wy,z-q*0.9,x+side*(0.2+q*2.7),y+wy-0.35,z-q*1.2,c,a);
+                    }
+                }
+            }
+            default -> { }
         }
     }
 
