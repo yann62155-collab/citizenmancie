@@ -194,6 +194,10 @@ public final class Skills {
         Config.Data cfg = Config.get();
         if (cfg.ignorerCreatif && (p.isCreative() || p.isSpectator())) return;
         Store.Joueur j = Store.get(p);
+        if (rule.mission() != null) {
+            avancerMission(p, j, rule.mission(), count);
+            return;
+        }
         String key = rule.categorie().id + "/" + rule.regle().id;
         Config.Regle regle = rule.regle();
         int avant = j.progression.getOrDefault(key, 0);
@@ -233,6 +237,37 @@ public final class Skills {
             p.displayClientMessage(Component.literal("+" + gains + (gains > 1 ? " points" : " point") + " · " + cat.nom + detail)
                     .withColor(cat.rgb()), true);
         }
+    }
+
+    /** Mission automatique : compte l'objectif et donne les points dès qu'il est atteint. */
+    private static void avancerMission(ServerPlayer p, Store.Joueur j, Config.Mission m, int count) {
+        if (!m.repetable && j.missionsFaites.getOrDefault(m.id, 0) > 0) return;
+        String key = "mission/" + m.id;
+        int prog = j.progression.getOrDefault(key, 0) + count;
+        int fois = 0;
+        if (prog >= m.quantite) {
+            fois = m.repetable ? prog / m.quantite : 1;
+            prog = m.repetable ? prog % m.quantite : m.quantite;
+        }
+        j.progression.put(key, prog);
+        Store.markDirty();
+        String uuid = p.getUUID().toString();
+        for (int i = 0; i < fois; i++) mission(p.server, uuid, m);
+        if (fois == 0) {
+            Net.sync(p);
+            if (Config.get().messagesDeGain && (prog == m.quantite - 1 || prog % Math.max(1, m.quantite / 5) == 0))
+                p.displayClientMessage(Component.literal("Mission « " + m.nom + " » : " + prog + " / " + m.quantite).withColor(OR), true);
+        }
+    }
+
+    /** « Tuer 30 × piglin » */
+    public static String objectif(Config.Mission m) {
+        Config.Regle r = new Config.Regle();
+        r.type = m.type;
+        r.cibles = m.cibles;
+        String n = nomRegle(r);
+        int i = n.indexOf(" : ");
+        return i < 0 ? n : n.substring(0, i) + " " + m.quantite + " × " + n.substring(i + 3);
     }
 
     /** Points donnés ou retirés par le staff (site ou commande). Joueur hors ligne accepté. */
@@ -391,6 +426,13 @@ public final class Skills {
             mo.addProperty("description", m.description);
             mo.addProperty("points", m.points);
             mo.addProperty("faites", j.missionsFaites.getOrDefault(m.id, 0));
+            mo.addProperty("auto", m.automatique());
+            if (m.automatique()) {
+                mo.addProperty("objectif", objectif(m));
+                mo.addProperty("valeur", j.progression.getOrDefault("mission/" + m.id, 0));
+                mo.addProperty("quantite", m.quantite);
+                mo.addProperty("repetable", m.repetable);
+            }
             listeMissions.add(mo);
         }
         o.add("missions", listeMissions);

@@ -231,15 +231,29 @@ public class CompetencesScreen extends Screen {
                     y += 9;
                 }
             }
-            g.drawString(font, Component.literal(faites > 0 ? "✔ Accomplie " + (faites > 1 ? faites + " fois" : "") : "À accomplir")
-                    .withStyle(ChatFormatting.ITALIC), innerX, y, faites > 0 ? GREEN : INK, false);
+            boolean auto = m.has("auto") && m.get("auto").getAsBoolean();
+            boolean repetable = auto && m.get("repetable").getAsBoolean();
+            if (auto) {
+                g.drawString(font, fit("Objectif : " + m.get("objectif").getAsString(), innerR - innerX - 6), innerX, y, INK, false);
+                y += 10;
+                if (faites == 0 || repetable) {
+                    int v = m.get("valeur").getAsInt(), q = Math.max(1, m.get("quantite").getAsInt());
+                    int bw = innerR - innerX - 50;
+                    g.fill(innerX, y + 1, innerX + bw, y + 5, 0x40B08D3C);
+                    g.fill(innerX, y + 1, innerX + (int) ((long) bw * Math.min(v, q) / q), y + 5, GOLD);
+                    g.drawString(font, v + " / " + q, innerX + bw + 6, y - 1, INK, false);
+                    y += 9;
+                }
+            }
+            String etat = faites > 0
+                    ? "✔ Accomplie" + (faites > 1 ? " " + faites + " fois" : "") + (repetable ? " · recommençable" : "")
+                    : auto ? "En cours · validée automatiquement" : "À accomplir · validée par le staff";
+            g.drawString(font, Component.literal(etat).withStyle(ChatFormatting.ITALIC), innerX, y, faites > 0 ? GREEN : INK, false);
             y += 10;
             g.fill(innerX, y + 1, innerR, y + 2, 0x60B08D3C);
             y += 6;
         }
-        g.drawString(font, Component.literal("Le staff valide la mission quand tu l'as accomplie.").withStyle(ChatFormatting.ITALIC),
-                innerX, y, INK_LIGHT, false);
-        return y + 10 - y0;
+        return y - y0;
     }
 
     /** Onglet Progression : avancement vers le prochain palier de chaque règle. */

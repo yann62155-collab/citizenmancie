@@ -310,12 +310,36 @@ public final class Config {
         public String nom = "Mission";
         public String description = "";
         public int points = 5;
+        /** Objectif compté automatiquement par le mod (sinon la mission est validée par le staff). */
+        public boolean auto = false;
+        /** casser, planter, tuer, crafter, fondre, pecher, elever */
+        public String type = "tuer";
+        /** Identifiants, tags (#…) ou « * ». */
+        public List<String> cibles = new ArrayList<>();
+        /** Nombre à atteindre (ex. 30 piglins). */
+        public int quantite = 1;
+        /** Peut être accomplie plusieurs fois (sinon une seule fois par joueur). */
+        public boolean repetable = false;
 
         void sanitize() {
             if (nom == null || nom.isBlank()) nom = "Mission";
             if (id == null || id.isBlank()) id = slug(nom);
             if (description == null) description = "";
             if (points < 0) points = 0;
+            // Mêmes règles de nettoyage que pour une règle de gain.
+            Regle tmp = new Regle();
+            tmp.id = "tmp";
+            tmp.type = type;
+            tmp.cibles = cibles;
+            tmp.quantite = quantite;
+            tmp.sanitize();
+            type = tmp.type;
+            cibles = tmp.cibles;
+            quantite = tmp.quantite;
+        }
+
+        public boolean automatique() {
+            return auto && !cibles.isEmpty();
         }
     }
 

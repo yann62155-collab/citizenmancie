@@ -313,14 +313,28 @@ function renderMissions() {
       <label class="check">Récompense <input type="number" min="0" value="${m.points}" data-m="${i}" data-k="points"> pts</label>
       <button class="x" data-delm="${i}">🗑</button></h2>
       <input value="${esc(m.description)}" placeholder="Description" data-m="${i}" data-k="description" style="width:100%">
+      <div style="margin-top:8px"><label class="check"><input type="checkbox" data-m="${i}" data-k="auto" ${m.auto ? "checked" : ""}> Automatique : le mod compte l'objectif et donne les points tout seul</label></div>
+      ${m.auto ? `<div class="regle">
+        <label>Action<select data-m="${i}" data-k="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${m.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+        <label>Nombre à atteindre<input type="number" min="1" value="${m.quantite || 1}" data-m="${i}" data-k="quantite"></label>
+        <label style="flex:1;min-width:260px">Cibles (séparées par des virgules)<input list="${dlFor(m.type)}" value="${esc((m.cibles || []).join(", "))}" placeholder="minecraft:piglin, #minecraft:raiders, *" data-m="${i}" data-mc="1"></label>
+        <label class="check"><input type="checkbox" data-m="${i}" data-k="repetable" ${m.repetable ? "checked" : ""}> Recommençable</label>
+      </div>` : '<p class="muted">Sans objectif automatique, la mission est validée par le staff (ci-dessous ou onglet Joueurs).</p>'}
       <p class="muted">Identifiant : <code>${esc(m.id || "(attribué à l'enregistrement)")}</code> — commande : <code>/competences admin mission &lt;joueur&gt; ${esc(m.id || "…")}</code></p>
     </div>`).join("") || '<p class="muted">Aucune mission.</p>';
-  $("#mSel").innerHTML = cfg.missions.filter(m => m.id).map(m => `<option value="${esc(m.id)}">${esc(m.nom)} (+${m.points})</option>`).join("");
+  $("#mSel").innerHTML = cfg.missions.filter(m => m.id).map(m => `<option value="${esc(m.id)}">${esc(m.nom)} (+${m.points})${m.auto ? " — auto" : ""}</option>`).join("");
   $("#mJoueurs").innerHTML = joueurs.map(j => `<option value="${j.uuid}">${esc(j.nom)}${j.enLigne ? " ●" : ""}</option>`).join("");
 }
-$("#missions").addEventListener("input", e => { const d = e.target.dataset; if (d.m === undefined) return; cfg.missions[d.m][d.k] = e.target.type === "number" ? Number(e.target.value) : e.target.value; setDirty(); });
+$("#missions").addEventListener("input", e => {
+  const el = e.target, d = el.dataset; if (d.m === undefined) return;
+  const m = cfg.missions[d.m];
+  if (d.mc) m.cibles = el.value.split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+  else m[d.k] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
+  setDirty();
+});
+$("#missions").addEventListener("change", e => { const k = e.target.dataset.k; if (k === "auto" || k === "type") renderMissions(); });
 $("#missions").addEventListener("click", e => { const d = e.target.dataset; if (d.delm !== undefined && confirm("Supprimer cette mission ?")) { cfg.missions.splice(d.delm, 1); setDirty(); renderMissions(); } });
-$("#addMission").onclick = () => { const nom = prompt("Nom de la mission"); if (!nom) return; cfg.missions.push({id:"", nom, description:"", points:5}); setDirty(); renderMissions(); };
+$("#addMission").onclick = () => { const nom = prompt("Nom de la mission"); if (!nom) return; cfg.missions.push({id:"", nom, description:"", points:5, auto:false, type:"tuer", cibles:[], quantite:1, repetable:false}); setDirty(); renderMissions(); };
 $("#btnMission").onclick = async () => {
   const mission = $("#mSel").value, uuids = [...$("#mJoueurs").selectedOptions].map(o => o.value);
   if (!mission) return toast("Créez et enregistrez d'abord une mission.", true);

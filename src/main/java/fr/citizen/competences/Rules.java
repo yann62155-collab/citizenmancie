@@ -23,7 +23,7 @@ public final class Rules {
 
     public record Compiled(Config.Categorie categorie, Config.Regle regle, boolean any, Set<ResourceLocation> ids,
                            List<TagKey<Block>> blockTags, List<TagKey<Item>> itemTags,
-                           List<TagKey<EntityType<?>>> entityTags) {
+                           List<TagKey<EntityType<?>>> entityTags, Config.Mission mission) {
 
         boolean matchBlock(BlockState state) {
             if (any) return true;
@@ -54,6 +54,36 @@ public final class Rules {
         return byType.getOrDefault(type, List.of());
     }
 
+    /** Pseudo-catégorie utilisée pour les missions automatiques. */
+    static final Config.Categorie MISSIONS = missionsCat();
+
+    private static Config.Categorie missionsCat() {
+        Config.Categorie c = new Config.Categorie();
+        c.id = "missions";
+        c.nom = "Missions";
+        c.couleur = "#D4AF37";
+        return c;
+    }
+
+    private static Compiled compile(Config.Categorie c, Config.Regle r, Config.Mission m) {
+        boolean any = false;
+        Set<ResourceLocation> ids = new HashSet<>();
+        List<TagKey<Block>> bt = new ArrayList<>();
+        List<TagKey<Item>> it = new ArrayList<>();
+        List<TagKey<EntityType<?>>> et = new ArrayList<>();
+        for (String cible : r.cibles) {
+            if (cible.equals("*")) { any = true; continue; }
+            boolean tag = cible.startsWith("#");
+            ResourceLocation rl = ResourceLocation.tryParse(tag ? cible.substring(1) : cible);
+            if (rl == null) continue;
+            if (!tag) { ids.add(rl); continue; }
+            bt.add(TagKey.create(Registries.BLOCK, rl));
+            it.add(TagKey.create(Registries.ITEM, rl));
+            et.add(TagKey.create(Registries.ENTITY_TYPE, rl));
+        }
+        return new Compiled(c, r, any, Set.copyOf(ids), List.copyOf(bt), List.copyOf(it), List.copyOf(et), m);
+    }
+
     static void rebuild(Config.Data d) {
         Map<String, List<Compiled>> map = new HashMap<>();
         for (Config.Categorie c : d.categories) {
@@ -76,8 +106,20 @@ public final class Rules {
                     et.add(TagKey.create(Registries.ENTITY_TYPE, rl));
                 }
                 map.computeIfAbsent(r.type, k -> new ArrayList<>())
-                        .add(new Compiled(c, r, any, Set.copyOf(ids), List.copyOf(bt), List.copyOf(it), List.copyOf(et)));
+                        .add(new Compiled(c, r, any, Set.copyOf(ids), List.copyOf(bt), List.copyOf(it), List.copyOf(et), null));
             }
+        }
+        // Missions automatiques : comptées comme des règles, mais validées comme des missions.
+        for (Config.Mission m : d.missions) {
+            if (!m.automatique()) continue;
+            Config.Regle r = new Config.Regle();
+            r.id = m.id;
+            r.nom = m.nom;
+            r.type = m.type;
+            r.cibles = m.cibles;
+            r.quantite = m.quantite;
+            r.points = m.points;
+            map.computeIfAbsent(r.type, k -> new ArrayList<>()).add(compile(MISSIONS, r, m));
         }
         byType = map;
     }

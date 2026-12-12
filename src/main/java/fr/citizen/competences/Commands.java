@@ -127,6 +127,7 @@ public final class Commands {
             for (Config.Mission m : cfg.missions) {
                 int f = j.missionsFaites.getOrDefault(m.id, 0);
                 sb.append(m.nom).append(" : +").append(m.points).append(" pts").append(f > 0 ? " (faite " + f + "x)" : "")
+                        .append(m.automatique() ? "\n  " + Skills.objectif(m) + " : " + j.progression.getOrDefault("mission/" + m.id, 0) + "/" + m.quantite : "")
                         .append(m.description.isEmpty() ? "" : "\n  " + m.description).append("\n\n");
             }
             if (Bedrock.menu(p, "Missions", sb.isEmpty() ? "Aucune mission pour l'instant." : sb.toString(),
@@ -136,12 +137,13 @@ public final class Commands {
         if (cfg.missions.isEmpty()) p.sendSystemMessage(Component.literal("Aucune mission pour l'instant.").withStyle(ChatFormatting.GRAY));
         for (Config.Mission m : cfg.missions) {
             int f = j.missionsFaites.getOrDefault(m.id, 0);
+            String obj = m.automatique() ? "  [" + Skills.objectif(m) + " : " + j.progression.getOrDefault("mission/" + m.id, 0) + "/" + m.quantite + "]" : "";
             p.sendSystemMessage(Component.literal(m.nom + " ").withColor(0xE8D2A0)
-                    .append(Component.literal("+" + m.points + " pts").withStyle(ChatFormatting.GOLD))
+                    .append(Component.literal("+" + m.points + " pts" + obj).withStyle(ChatFormatting.GOLD))
                     .append(Component.literal((f > 0 ? "  ✔ faite " + f + "x" : "") + (m.description.isEmpty() ? "" : " — " + m.description))
                             .withStyle(ChatFormatting.GRAY)));
         }
-        p.sendSystemMessage(Component.literal("Une mission est validée par le staff quand tu l'as accomplie.").withStyle(ChatFormatting.ITALIC, ChatFormatting.DARK_GRAY));
+        p.sendSystemMessage(Component.literal("Les missions avec un objectif se valident toutes seules ; les autres sont validées par le staff.").withStyle(ChatFormatting.ITALIC, ChatFormatting.DARK_GRAY));
         return 1;
     }
 
