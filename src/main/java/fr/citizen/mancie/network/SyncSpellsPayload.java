@@ -9,14 +9,16 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 
-/** Serveur → client : liste des sorts connus. */
-public record SyncSpellsPayload(List<String> spells) implements CustomPacketPayload {
+/** Serveur → client : sorts connus, avec le niveau et l'expérience de chacun (même ordre). */
+public record SyncSpellsPayload(List<String> spells, List<Integer> levels, List<Integer> xp) implements CustomPacketPayload {
     public static final Type<SyncSpellsPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(CitizenMancie.MODID, "sync_spells"));
+            new Type<>(ResourceLocation.fromNamespaceAndPath(CitizenMancie.MODID, "sync_spells_v2"));
 
-    public static final StreamCodec<ByteBuf, SyncSpellsPayload> STREAM_CODEC =
-            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list())
-                    .map(SyncSpellsPayload::new, SyncSpellsPayload::spells);
+    public static final StreamCodec<ByteBuf, SyncSpellsPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), SyncSpellsPayload::spells,
+            ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), SyncSpellsPayload::levels,
+            ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), SyncSpellsPayload::xp,
+            SyncSpellsPayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

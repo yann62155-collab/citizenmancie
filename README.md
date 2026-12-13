@@ -9,6 +9,15 @@ Mod NeoForge **21.1.215** / Minecraft **1.21.1** / Java 21 pour le serveur RP Ci
 - `/sort <id>` : lancer un sort sans la roulette (joueurs console / Bedrock).
 - On ne peut **jamais** apprendre un sort seul : seul le staff l'enseigne.
 
+## Niveaux des sorts
+- Chaque sort a un niveau, de 1 à 10. **Chaque niveau ajoute 10 % de puissance** : dégâts, soins et durée des effets
+  (niveau 10 = +90 %).
+- Un sort s'entraîne en **touchant des joueurs ou des mobs** : 1 point par cible touchée, 5 au maximum par lancer.
+  Peau de braise, Pacte de sang et Lumière guérisseuse gagnent 1 point même sans cible.
+- Points à atteindre pour passer au niveau suivant : 10 × niveau actuel (10, 20, 30… 90 ; 450 au total pour le niveau 10).
+- Le niveau et la progression s'affichent dans la roulette, dans `/sorts` et `/mancie voir`.
+- Retirer un sort efface son niveau.
+
 ## Mana
 - Chaque sort coûte du mana (barre bleue en bas à gauche, et dans la roulette).
 - Le mana se recharge chaque seconde : 1 + (mana max / 100) par seconde.
@@ -30,6 +39,7 @@ Mod NeoForge **21.1.215** / Minecraft **1.21.1** / Java 21 pour le serveur RP Ci
 | `/mancie voir <joueur>` | Voir le grimoire d'un joueur |
 | `/mancie mana <joueur>` | Voir le mana d'un joueur |
 | `/mancie mana <joueur> <max>` | Régler son mana max acquis (0 à 500, limité à 150 s'il n'est pas primordial) |
+| `/mancie niveau <joueur> <sort> <niveau>` | Régler le niveau d'un sort (1 à 10) |
 | `/mancie liste` | Liste de tous les sorts et leurs id |
 
 ## Sorts

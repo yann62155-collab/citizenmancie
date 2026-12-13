@@ -2,6 +2,7 @@ package fr.citizen.mancie.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -13,6 +14,7 @@ import fr.citizen.mancie.spell.Mancie;
 import fr.citizen.mancie.spell.MancieData;
 import fr.citizen.mancie.spell.ModAttachments;
 import fr.citizen.mancie.spell.Spell;
+import fr.citizen.mancie.spell.SpellLevels;
 import fr.citizen.mancie.spell.SpellCaster;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -76,6 +78,11 @@ public final class MancieCommands {
                                 .executes(MancieCommands::showMana)
                                 .then(Commands.argument("max", DoubleArgumentType.doubleArg(0, ManaSystem.LIMIT_PRIMORDIAL))
                                         .executes(MancieCommands::setMana))))
+                .then(Commands.literal("niveau")
+                        .then(Commands.argument("joueur", EntityArgument.player())
+                                .then(Commands.argument("sort", StringArgumentType.word()).suggests(ALL_SPELLS)
+                                        .then(Commands.argument("niveau", IntegerArgumentType.integer(1, SpellLevels.MAX_LEVEL))
+                                                .executes(MancieCommands::setLevel)))))
                 .then(Commands.literal("liste").executes(MancieCommands::listAll)));
 
         d.register(Commands.literal("sorts")
@@ -157,6 +164,19 @@ public final class MancieCommands {
         return 1;
     }
 
+    private static int setLevel(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer target = EntityArgument.getPlayer(c, "joueur");
+        Spell s = Spell.byId(StringArgumentType.getString(c, "sort"));
+        if (s == null) return fail(c, "Sort inconnu.");
+        if (!target.getData(ModAttachments.DATA).has(s))
+            return fail(c, target.getGameProfile().getName() + " ne connaît pas ce sort.");
+        int lv = IntegerArgumentType.getInteger(c, "niveau");
+        SpellLevels.set(target, s, lv);
+        ok(c, s.displayName() + " de " + target.getGameProfile().getName() + " réglé au niveau " + lv
+                + " (+" + SpellLevels.bonusPercent(lv) + " % de puissance).");
+        return 1;
+    }
+
     private static int showMana(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         ServerPlayer target = EntityArgument.getPlayer(c, "joueur");
         c.getSource().sendSystemMessage(manaLine(target));
@@ -193,7 +213,11 @@ public final class MancieCommands {
         for (Mancie m : Mancie.values()) {
             for (Spell s : known) {
                 if (s.mancie() != m) continue;
-                src.sendSystemMessage(spellLine(s));
+                MancieData d = target.getData(ModAttachments.DATA);
+                int lv = d.level(s);
+                String prog = lv >= SpellLevels.MAX_LEVEL ? "max" : d.xpOf(s) + "/" + SpellLevels.xpNeeded(lv);
+                src.sendSystemMessage(spellLine(s).append(Component.literal("  Niv. " + lv + " (+" + SpellLevels.bonusPercent(lv)
+                        + " %, " + prog + ")").withColor(0xC9A44C)));
             }
         }
         return known.size();

@@ -178,7 +178,7 @@ public class SpellWheelScreen extends Screen {
             g.drawString(font, sym, -font.width(sym) / 2, -4, col, false);
             g.pose().popPose();
 
-            String label = cd > 0 ? cd + "s" : s.manaCost() + "✦";
+            String label = cd > 0 ? cd + "s" : "Niv." + ClientSpellData.level(s.id());
             g.drawString(font, label, (int) x - font.width(label) / 2, (int) y + 10,
                     cd > 0 ? 0xFFAAAAAA : noMana ? 0xFF8A5050 : 0xFFA8C8FF, true);
         }
@@ -199,12 +199,19 @@ public class SpellWheelScreen extends Screen {
             g.pose().popPose();
 
             int y = (int) (cy + OUTER + 12);
-            drawCentered(g, s.displayName(), cx, y, s.mancie().color());
+            int lv = ClientSpellData.level(s.id());
+            String bonus = lv > 1 ? "  +" + (lv - 1) * 10 + " %" : "";
+            drawCentered(g, s.displayName() + "  ·  Niveau " + lv + bonus, cx, y, s.mancie().color());
             int cd = ClientSpellData.remainingSeconds(s.id());
             String info = s.mancie().displayName() + " · " + s.manaCost() + " mana"
                     + (cd > 0 ? " · recharge " + cd + " s" : !enoughMana(s) ? " · mana insuffisant" : " · prêt");
             drawCentered(g, info, cx, y + 11, 0xFFB8AE95);
             drawCentered(g, s.description(), cx, y + 22, 0xFFE8DDBF);
+            String train = lv >= fr.citizen.mancie.spell.SpellLevels.MAX_LEVEL
+                    ? "Niveau maximum"
+                    : "Entraînement : " + ClientSpellData.xp(s.id()) + " / " + fr.citizen.mancie.spell.SpellLevels.xpNeeded(lv)
+                      + "  (touche des joueurs ou des mobs)";
+            drawCentered(g, train, cx, y + 33, 0xFF9FB89A);
         } else {
             drawCentered(g, "Vise un sort, relâche " + ClientEvents.ROULETTE.getTranslatedKeyMessage().getString() + " pour le lancer", cx, (int) (cy + OUTER + 12), 0xFFB8AE95);
         }

@@ -22,7 +22,7 @@ public final class ModNetwork {
         PayloadRegistrar r = event.registrar("1").optional();
 
         r.playToClient(SyncSpellsPayload.TYPE, SyncSpellsPayload.STREAM_CODEC,
-                (p, ctx) -> ClientSpellData.setSpells(p.spells()));
+                (p, ctx) -> ClientSpellData.setSpells(p.spells(), p.levels(), p.xp()));
 
         r.playToClient(CooldownPayload.TYPE, CooldownPayload.STREAM_CODEC,
                 (p, ctx) -> ClientSpellData.setCooldown(p.spell(), p.ticks()));
@@ -43,8 +43,15 @@ public final class ModNetwork {
         ManaSystem.sync(player, true);
         if (!player.connection.hasChannel(SyncSpellsPayload.TYPE)) return;
         List<String> ids = new ArrayList<>();
-        for (Spell s : player.getData(ModAttachments.DATA).known()) ids.add(s.id());
-        PacketDistributor.sendToPlayer(player, new SyncSpellsPayload(ids));
+        List<Integer> levels = new ArrayList<>();
+        List<Integer> xp = new ArrayList<>();
+        var data = player.getData(ModAttachments.DATA);
+        for (Spell s : data.known()) {
+            ids.add(s.id());
+            levels.add(data.level(s));
+            xp.add(data.xpOf(s));
+        }
+        PacketDistributor.sendToPlayer(player, new SyncSpellsPayload(ids, levels, xp));
     }
 
     public static void sendMana(ServerPlayer player, float mana, float max) {

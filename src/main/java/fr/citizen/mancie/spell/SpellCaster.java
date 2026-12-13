@@ -40,6 +40,10 @@ public final class SpellCaster {
     private static final DustParticleOptions BLOOD = new DustParticleOptions(new Vector3f(0.55f, 0.02f, 0.05f), 1.2f);
     private static final Map<UUID, Map<String, Integer>> COOLDOWNS = new HashMap<>();
     private static final Map<UUID, BeamAnimation> BEAM_ANIMATIONS = new HashMap<>();
+    /** Puissance du sort en cours de lancement (niveau du sort), 1 en dehors d'un lancement. */
+    private static float power = 1f;
+    /** Cibles touchées par le sort en cours : servent à l'entraîner. */
+    private static final java.util.Set<UUID> TOUCHED = new java.util.HashSet<>();
     private static final Map<UUID, VisualAnimation> VISUAL_ANIMATIONS = new HashMap<>();
 
     private static final class VisualAnimation {
@@ -346,6 +350,8 @@ public final class SpellCaster {
 
     private static void animateBeam(ServerPlayer p, Hit hit, ParticleOptions particle,
                                     float damage, boolean burn, boolean healCaster) {
+        touch(hit.target());
+        damage = damage * power;
         BEAM_ANIMATIONS.put(p.getUUID(), new BeamAnimation(level(p), p.getEyePosition().add(p.getLookAngle().scale(0.35)),
                 hit.end(), hit.target(), particle, damage, burn, healCaster));
     }
@@ -404,7 +410,11 @@ public final class SpellCaster {
             return;
         }
 
-        boolean ok = switch (s) {
+        power = SpellLevels.power(p, s);
+        TOUCHED.clear();
+        boolean ok;
+        try {
+        ok = switch (s) {
             case TRAIT_DE_FEU -> traitDeFeu(p);
             case EMBRASEMENT -> embrasement(p);
             case PEAU_DE_BRAISE -> peauDeBraise(p);
@@ -421,7 +431,15 @@ public final class SpellCaster {
             case RUGISSEMENT_DRAGON_NOIR -> rugissement(p, false);
             case AILES_DRAGON_NOIR -> ailes(p, false);
         };
+        } finally {
+            power = 1f;
+        }
         if (!ok) return;
+
+        int trained = TOUCHED.size();
+        if (trained == 0 && (s == Spell.PEAU_DE_BRAISE || s == Spell.PACTE_DE_SANG || s == Spell.LUMIERE_GUERISSEUSE)) trained = 1;
+        TOUCHED.clear();
+        SpellLevels.train(p, s, trained);
         startVisualAnimation(p, s);
 
         if (s.healthCost() > 0 && !p.isCreative()) {
@@ -480,7 +498,7 @@ public final class SpellCaster {
     }
 
     private static boolean peauDeBraise(ServerPlayer p) {
-        p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 900, 0));
+        p.addEffect(eff(MobEffects.FIRE_RESISTANCE, 900, 0));
         for (int i = 0; i < 3; i++) ring(p, 0.8 + i * 0.65, ParticleTypes.FLAME);
         level(p).sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1, p.getZ(), 55, 0.55, 0.9, 0.55, 0.035);
         level(p).sendParticles(ParticleTypes.LAVA, p.getX(), p.getY() + 1, p.getZ(), 10, 0.35, 0.6, 0.35, 0.02);
@@ -491,11 +509,12 @@ public final class SpellCaster {
     // ------------------------------------------------------------------ Luminomancie
 
     private static boolean lumiereGuerisseuse(ServerPlayer p) {
-        p.heal(8f);
+        p.heal(8f * power);
         List<Player> allies = p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(5),
                 o -> o != p && o.isAlive() && !o.isSpectator());
         for (Player o : allies) {
-            o.heal(6f);
+            o.heal(6f * power);
+            touch(o);
             level(p).sendParticles(ParticleTypes.HEART, o.getX(), o.getY() + 2, o.getZ(), 3, 0.3, 0.2, 0.3, 0);
         }
         for (double r = 1; r <= 5; r += 1.0) ring(p, r, ParticleTypes.END_ROD);
@@ -508,8 +527,8 @@ public final class SpellCaster {
     private static boolean eblouissement(ServerPlayer p) {
         for (LivingEntity e : around(p, 6)) {
             damage(p, e, 3f);
-            e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 0));
-            e.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100, 0));
+            e.addEffect(eff(MobEffects.BLINDNESS, 100, 0));
+            e.addEffect(eff(MobEffects.GLOWING, 100, 0));
         }
         for (double r = 1; r <= 6; r += 1.0) ring(p, r, ParticleTypes.END_ROD);
         level(p).sendParticles(ParticleTypes.FLASH, p.getX(), p.getEyeY(), p.getZ(), 1, 0, 0, 0, 0);
@@ -520,9 +539,10 @@ public final class SpellCaster {
 
     private static boolean revelation(ServerPlayer p) {
         for (LivingEntity e : around(p, 24)) {
-            e.addEffect(new MobEffectInstance(MobEffects.GLOWING, 260, 0));
+            e.addEffect(eff(MobEffects.GLOWING, 260, 0));
+            touch(e);
         }
-        p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 600, 0));
+        p.addEffect(eff(MobEffects.NIGHT_VISION, 600, 0));
         for (double r = 2; r <= 12; r += 2) ring(p, r, ParticleTypes.GLOW);
         level(p).sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 1, p.getZ(), 65, 2.0, 1.2, 2.0, 0.05);
         sound(p, SoundEvents.ENCHANTMENT_TABLE_USE, 1.2f);
@@ -558,8 +578,8 @@ public final class SpellCaster {
     }
 
     private static boolean pacteDeSang(ServerPlayer p) {
-        p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 400, 1));
-        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 400, 0));
+        p.addEffect(eff(MobEffects.DAMAGE_BOOST, 400, 1));
+        p.addEffect(eff(MobEffects.MOVEMENT_SPEED, 400, 0));
         for (double r = 0.8; r <= 3.2; r += 0.8) ring(p, r, BLOOD);
         level(p).sendParticles(ParticleTypes.CRIMSON_SPORE, p.getX(), p.getY() + 1, p.getZ(), 75, 0.8, 1.0, 0.8, 0.04);
         level(p).sendParticles(ParticleTypes.DAMAGE_INDICATOR, p.getX(), p.getY() + 1, p.getZ(), 20, 0.6, 0.7, 0.6, 0.12);
@@ -601,7 +621,7 @@ public final class SpellCaster {
             e.setRemainingFireTicks(Math.max(e.getRemainingFireTicks(), 120));
             if (blanc) {
                 e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + 120));
-                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 2));
+                e.addEffect(eff(MobEffects.MOVEMENT_SLOWDOWN, 80, 2));
             }
             double dist = to.lengthSqr();
             if (dist < best) { best = dist; first = e; }
@@ -629,11 +649,11 @@ public final class SpellCaster {
             e.knockback(1.9, p.getX() - e.getX(), p.getZ() - e.getZ());
             e.hurtMarked = true;
             if (blanc) {
-                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 3));
+                e.addEffect(eff(MobEffects.MOVEMENT_SLOWDOWN, 120, 3));
                 e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + 60));
             } else {
-                e.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 140, 0));
-                e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 140, 1));
+                e.addEffect(eff(MobEffects.DARKNESS, 140, 0));
+                e.addEffect(eff(MobEffects.WEAKNESS, 140, 1));
             }
         }
         for (double r = 1; r <= 8; r += 0.7) ring(p, r, blanc ? ParticleTypes.SNOWFLAKE : ParticleTypes.ELECTRIC_SPARK);
@@ -647,7 +667,7 @@ public final class SpellCaster {
         Vec3 look = p.getLookAngle();
         p.setDeltaMovement(look.x * 1.1, 1.35, look.z * 1.1);
         p.hurtMarked = true;
-        p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 200, 0));
+        p.addEffect(eff(MobEffects.SLOW_FALLING, 200, 0));
 
         // le battement d'ailes repousse tout autour
         for (LivingEntity e : around(p, 5)) {
@@ -655,10 +675,10 @@ public final class SpellCaster {
             e.hurtMarked = true;
             if (blanc) {
                 damage(p, e, 5f);
-                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2));
+                e.addEffect(eff(MobEffects.MOVEMENT_SLOWDOWN, 100, 2));
             } else {
                 damage(p, e, 7f);
-                e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0));
+                e.addEffect(eff(MobEffects.WEAKNESS, 80, 0));
             }
         }
         ServerLevel lvl = level(p);
@@ -690,11 +710,21 @@ public final class SpellCaster {
         DamageSource src = target instanceof Player
                 ? caster.damageSources().magic()
                 : caster.damageSources().indirectMagic(caster, caster);
-        target.hurt(src, amount);
+        target.hurt(src, amount * power);
+        touch(target);
         if (target instanceof ServerPlayer victim && victim != caster) {
             victim.displayClientMessage(Component.literal("Tu es frappé par la mancie de " + caster.getGameProfile().getName() + " !")
                     .withColor(0xB0141E), true);
         }
+    }
+
+    private static void touch(LivingEntity e) {
+        if (e != null) TOUCHED.add(e.getUUID());
+    }
+
+    /** Effet dont la durée suit la puissance du sort. */
+    private static MobEffectInstance eff(net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect, int duration, int amplifier) {
+        return new MobEffectInstance(effect, Math.round(duration * power), amplifier);
     }
 
     private record Hit(Vec3 end, LivingEntity target) {}
