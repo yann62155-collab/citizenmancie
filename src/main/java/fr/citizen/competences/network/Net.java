@@ -24,6 +24,7 @@ public final class Net {
             Component msg = null;
             if (a.startsWith("ameliorer:")) msg = Skills.ameliorer(sp, a.substring("ameliorer:".length()));
             else if (a.equals("chance")) msg = Skills.chance(sp);
+            else if (a.equals("deposer")) msg = Skills.deposer(sp);
             else if (a.equals("ouvrir")) {
                 open(sp);
                 return;

@@ -270,6 +270,41 @@ public final class Skills {
         return i < 0 ? n : n.substring(0, i) + " " + m.quantite + " × " + n.substring(i + 3);
     }
 
+    /** Dépose tous les parchemins de l'Académie de l'inventaire : 100 parchemins = 1 point de compétence. */
+    public static Component deposer(ServerPlayer p) {
+        var inv = p.getInventory();
+        int n = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            net.minecraft.world.item.ItemStack s = inv.getItem(i);
+            if (!s.isEmpty() && s.is(ModItems.PARCHEMIN.get())) {
+                n += s.getCount();
+                inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
+        if (n == 0) return Component.literal("Tu n'as aucun parchemin de l'Académie sur toi.").withColor(GRIS);
+        p.containerMenu.broadcastChanges();
+        Store.Joueur j = Store.get(p);
+        int total = j.parchemins + n;
+        int gagnes = total / ModItems.PAR_POINT;
+        j.parchemins = total % ModItems.PAR_POINT;
+        j.parcheminsTotal += n;
+        if (gagnes > 0) {
+            j.points += gagnes;
+            j.totalGagne += gagnes;
+            j.parCategorie.merge("academie", gagnes, Integer::sum);
+        }
+        j.log("Dépose " + n + " parchemin(s)" + (gagnes > 0 ? " : +" + gagnes + " pt" : ""));
+        Store.markDirty();
+        Net.sync(p);
+        p.level().playSound(null, p.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.8f, 1f);
+        if (gagnes > 0) {
+            p.level().playSound(null, p.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.3f);
+            return Component.literal("✦ " + n + " parchemin(s) déposé(s) : +" + gagnes + (gagnes > 1 ? " points" : " point")
+                    + " de compétence (" + j.parchemins + " / " + ModItems.PAR_POINT + " vers le suivant).").withColor(OR);
+        }
+        return Component.literal(n + " parchemin(s) déposé(s) : " + j.parchemins + " / " + ModItems.PAR_POINT + " vers le prochain point.").withColor(OR);
+    }
+
     /** Points donnés ou retirés par le staff (site ou commande). Joueur hors ligne accepté. */
     public static boolean donner(MinecraftServer server, String uuid, int delta, String raison) {
         Store.Joueur j = Store.find(uuid);
@@ -371,6 +406,8 @@ public final class Skills {
         JsonObject o = new JsonObject();
         o.addProperty("points", j.points);
         o.addProperty("total", j.totalGagne);
+        o.addProperty("parchemins", j.parchemins);
+        o.addProperty("parPoint", ModItems.PAR_POINT);
         JsonArray stats = new JsonArray();
         for (Map.Entry<String, Config.Stat> e : cfg.ameliorations.entrySet()) {
             Config.Stat s = e.getValue();
@@ -407,6 +444,14 @@ public final class Skills {
             co.addProperty("nom", c.nom);
             co.addProperty("couleur", c.rgb());
             co.addProperty("points", j.parCategorie.getOrDefault(c.id, 0));
+            cats.add(co);
+        }
+        int academie = j.parCategorie.getOrDefault("academie", 0);
+        if (academie > 0 || j.parcheminsTotal > 0) {
+            JsonObject co = new JsonObject();
+            co.addProperty("nom", "Académie (parchemins)");
+            co.addProperty("couleur", 0x8C5A2B);
+            co.addProperty("points", academie);
             cats.add(co);
         }
         int missions = j.parCategorie.getOrDefault("missions", 0);

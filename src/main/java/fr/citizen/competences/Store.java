@@ -37,6 +37,10 @@ public final class Store {
         public String nom = "";
         public int points = 0;
         public int totalGagne = 0;
+        /** Parchemins de l'Académie déposés vers le prochain point (0 à 99). */
+        public int parchemins = 0;
+        /** Parchemins déposés depuis toujours. */
+        public int parcheminsTotal = 0;
         public Map<String, Integer> niveaux = new LinkedHashMap<>();
         /** Avancement de chaque règle (actions faites vers le prochain gain). */
         public Map<String, Integer> progression = new LinkedHashMap<>();

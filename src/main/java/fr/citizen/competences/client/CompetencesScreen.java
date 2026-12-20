@@ -192,6 +192,35 @@ public class CompetencesScreen extends Screen {
             y += ROW_H + 2;
         }
 
+        // Parchemins de l'Académie : 100 = 1 point
+        if (st.has("parchemins")) {
+            g.fill(innerX, y - 3, innerR, y - 2, 0x60B08D3C);
+            int have = 0;
+            if (minecraft.player != null) {
+                var inv = minecraft.player.getInventory();
+                for (int i = 0; i < inv.getContainerSize(); i++) {
+                    var stack = inv.getItem(i);
+                    if (!stack.isEmpty() && stack.is(fr.citizen.competences.ModItems.PARCHEMIN.get())) have += stack.getCount();
+                }
+            }
+            int v = st.get("parchemins").getAsInt(), q = Math.max(1, st.get("parPoint").getAsInt());
+            g.drawString(font, Component.literal("Parchemins").withStyle(ChatFormatting.BOLD), innerX, y + 1, RED, false);
+            String cpt = v + " / " + q;
+            g.drawString(font, cpt, innerX + 62, y + 1, INK, false);
+            int gx = innerX + 62 + font.width(cpt) + 6, gw = innerR - btnW - 8 - gx;
+            if (gw > 10) {
+                g.fill(gx, y + 4, gx + gw, y + 7, 0x40B08D3C);
+                g.fill(gx, y + 4, gx + gw * Math.min(v, q) / q, y + 7, GOLD);
+            }
+            g.drawString(font, fit(have > 0 ? have + " sur toi · " + q + " parchemins = 1 point" : "Remis par les professeurs de l'Académie",
+                    innerR - innerX - btnW - 6), innerX, y + 11, INK_LIGHT, false);
+            Btn b = new Btn(innerR - btnW, y + 1, btnW, 18, "deposer", have > 0,
+                    "Dépose tous les parchemins de ton inventaire. Tous les " + q + " parchemins, tu gagnes 1 point de compétence.");
+            drawButton(g, b, have > 0 ? "Déposer · " + have : "Déposer", mouseX, mouseY, mouseIn);
+            if (mouseIn && b.contains(mouseX, mouseY)) hoverOut[0] = b.tooltip();
+            y += ROW_H + 2;
+        }
+
         g.fill(innerX, y - 2, innerR, y - 1, GOLD);
         y += 3;
         g.drawString(font, "Points gagnés (total " + st.get("total").getAsInt() + ")", innerX, y, INK, false);

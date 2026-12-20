@@ -46,6 +46,11 @@ public final class Commands {
                             return 1;
                         })))
                 .then(literal("missions").executes(c -> missions(c.getSource().getPlayerOrException())))
+                .then(literal("deposer").executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    p.sendSystemMessage(Skills.deposer(p));
+                    return 1;
+                }))
                 .then(literal("chance").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
                     p.sendSystemMessage(Skills.chance(p));
@@ -115,6 +120,8 @@ public final class Commands {
                     .append(bouton("[Tenter · " + cfg.chance.cout + "]", "/competences chance",
                             "Une compétence au hasard parmi : " + String.join(", ", cfg.chance.parmi))));
         }
+        p.sendSystemMessage(Component.literal("Parchemins de l'Académie : " + j.parchemins + " / " + ModItems.PAR_POINT + " ").withColor(0xE8D2A0)
+                .append(bouton("[Déposer]", "/competences deposer", "Dépose tous tes parchemins : 100 = 1 point de compétence")));
         p.sendSystemMessage(bouton("[Voir les missions]", "/competences missions", "Missions du royaume et leurs récompenses"));
         return 1;
     }
@@ -175,6 +182,9 @@ public final class Commands {
             labels.add(cfg.chance.nom + " (" + cfg.chance.cout + " pts)");
             actions.add("chance");
         }
+        txt.append("\n\nParchemins de l'Académie : ").append(j.parchemins).append(" / ").append(ModItems.PAR_POINT);
+        labels.add("Déposer mes parchemins");
+        actions.add("deposer");
         labels.add("Voir les missions");
         actions.add("missions");
         labels.add("Fermer");
@@ -183,6 +193,11 @@ public final class Commands {
             String a = actions.get(i);
             if (a.equals("missions")) {
                 missions(p);
+                return;
+            }
+            if (a.equals("deposer")) {
+                p.sendSystemMessage(Skills.deposer(p));
+                menuConsole(p);
                 return;
             }
             p.sendSystemMessage(a.equals("chance") ? Skills.chance(p) : Skills.ameliorer(p, a));

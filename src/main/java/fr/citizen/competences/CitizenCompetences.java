@@ -12,6 +12,7 @@ public class CitizenCompetences {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public CitizenCompetences(IEventBus modBus) {
+        ModItems.ITEMS.register(modBus);
         modBus.addListener(Net::register);
         LOGGER.info("[Citizen Compétences] Vie, Force, Mana, Endurance, Vitesse et Chance chargées.");
     }
