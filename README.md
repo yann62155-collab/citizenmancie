@@ -9,6 +9,13 @@ Mod NeoForge **21.1.215** / Minecraft **1.21.1** / Java 21 pour le serveur RP Ci
 - `/sort <id>` : lancer un sort sans la roulette (joueurs console / Bedrock).
 - On ne peut **jamais** apprendre un sort seul : seul le staff l'enseigne.
 
+## Effets visuels renforcés (optionnel)
+Si **Ars Nouveau** et/ou **ParticleStorm** sont installés, chaque sort a un effet dédié bien plus spectaculaire :
+- Ars Nouveau : halos et étincelles lumineuses colorées (traînées, spirales, cercles, anneaux d'onde de choc, ailes).
+- ParticleStorm : émetteurs dédiés pour chaque sort (`assets/citizenmancie/particle_definitions`).
+- L'intensité augmente avec le niveau du sort.
+Sans ces mods, les effets Minecraft classiques sont utilisés. Les deux mods doivent être sur le serveur et chez les joueurs.
+
 ## Niveaux des sorts
 - Chaque sort a un niveau, de 1 à 10. **Chaque niveau ajoute 10 % de puissance** : dégâts, soins et durée des effets
   (niveau 10 = +90 %).

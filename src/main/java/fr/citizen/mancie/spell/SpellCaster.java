@@ -62,9 +62,18 @@ public final class SpellCaster {
         VISUAL_ANIMATIONS.put(p.getUUID(), new VisualAnimation(level(p), spell.id(),
                 p.position().add(0, 0.15, 0), p.getLookAngle()));
         Vec3 visualOrigin = p.position().add(0, 0.15, 0);
-        // CORRECTIF : n'envoyer l'effet qu'aux joueurs qui ont le mod (sinon erreur réseau pour
-        // les joueurs console / sans le mod, ou avec une ancienne version du .jar).
-        SpellVisualPayload payload = new SpellVisualPayload(visualOrigin.x, visualOrigin.y, visualOrigin.z, spell.id());
+        Vec3 look = p.getLookAngle();
+        double reach = switch (spell) {
+            case TRAIT_DE_FEU -> 20;
+            case LAME_DE_SANG -> 16;
+            case DRAIN_DE_SANG, SOUFFLE_DRAGON_BLANC, SOUFFLE_DRAGON_NOIR -> 12;
+            default -> 0;
+        };
+        Vec3 end = reach > 0 ? raycast(p, reach).end() : visualOrigin;
+        int lv = p.getData(ModAttachments.DATA).level(spell);
+        // envoi uniquement aux joueurs qui ont le mod (joueurs console / anciennes versions exclus)
+        SpellVisualPayload payload = new SpellVisualPayload(visualOrigin.x, visualOrigin.y, visualOrigin.z,
+                look.x, look.y, look.z, end.x, end.y, end.z, p.getId(), lv, spell.id());
         for (ServerPlayer viewer : level(p).players()) {
             if (viewer.distanceToSqr(visualOrigin) > 64.0 * 64.0) continue;
             if (!viewer.connection.hasChannel(SpellVisualPayload.TYPE)) continue;
