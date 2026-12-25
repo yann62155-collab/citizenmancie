@@ -7,6 +7,7 @@ public enum Mancie {
     PYROMANCIE("pyromancie", "Pyromancie", "✹", 0xFFE8641E),
     LUMINOMANCIE("luminomancie", "Luminomancie", "☀", 0xFFF2D46A),
     HEMATOMANCIE("hematomancie", "Hématomancie", "❤", 0xFFB0141E),
+    FURIE_NOCTURNE("furynocturne", "Furie Nocturne", "☾", 0xFF8A4DFF),
 
     // Mancies primordiales : réservées au Primodiau de la faction (Citizen Factions)
     DRAGON_BLANC("dragonblanc", "Mancie du Dragon Blanc", "❄", 0xFF6FB4FF, "dragonnier"),

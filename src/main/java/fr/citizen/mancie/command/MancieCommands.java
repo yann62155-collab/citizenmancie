@@ -119,7 +119,7 @@ public final class MancieCommands {
     private static int giveSchool(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         ServerPlayer target = EntityArgument.getPlayer(c, "joueur");
         Mancie m = Mancie.byId(StringArgumentType.getString(c, "mancie"));
-        if (m == null) return fail(c, "Mancie inconnue : pyromancie, luminomancie, hematomancie, dragonblanc ou dragonnoir.");
+        if (m == null) return fail(c, "Mancie inconnue : pyromancie, luminomancie, hematomancie, furynocturne, dragonblanc ou dragonnoir.");
         FactionBridge.Status fs = FactionBridge.check(target, m);
         if (fs != FactionBridge.Status.OK)
             return fail(c, target.getGameProfile().getName() + " ne peut pas apprendre cette mancie : " + FactionBridge.message(fs, m));

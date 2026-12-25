@@ -32,6 +32,14 @@ public enum Spell {
     PACTE_DE_SANG("pacte_de_sang", Mancie.HEMATOMANCIE, "Pacte de sang",
             "Coûte 3 cœurs : Force II et Vitesse pendant 20 s.", 1200, 6, 30),
 
+    // --- Furie Nocturne : mancie offensive de plasma, plus puissante la nuit (+25 %)
+    TIR_PLASMA("tir_plasma", Mancie.FURIE_NOCTURNE, "Tir de plasma",
+            "Boule de plasma (32 blocs) : 7 dégâts à la cible, 3 dégâts et recul à 3 blocs autour.", 80, 0, 30),
+    PIQUE_NOCTURNE("pique_nocturne", Mancie.FURIE_NOCTURNE, "Piqué nocturne",
+            "Fonce invisible sur 10 blocs puis frappe à l'arrivée : 6 dégâts, recul et ralentissement à 4 blocs.", 400, 0, 45),
+    SALVE_PLASMA("salve_plasma", Mancie.FURIE_NOCTURNE, "Salve de plasma",
+            "Trois tirs de plasma d'affilée sur la zone visée : 4 dégâts chacun à 3 blocs.", 600, 0, 60),
+
     // --- Mancie du Dragon Blanc (Primodiau Dragonnier) : pouvoirs du dragon de glace primordial
     SOUFFLE_DRAGON_BLANC("souffle_dragon_blanc", Mancie.DRAGON_BLANC, "Souffle du Dragon Blanc",
             "Cône de glace et de flammes bleues (12 blocs) : 6 dégâts, gel et brûlure.", 200, 0, 40),

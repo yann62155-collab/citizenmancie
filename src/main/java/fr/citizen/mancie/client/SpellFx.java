@@ -126,6 +126,9 @@ public final class SpellFx {
                 case "rugissement_dragon_noir" -> rugissement(false);
                 case "ailes_dragon_blanc" -> ailes(true);
                 case "ailes_dragon_noir" -> ailes(false);
+                case "tir_plasma" -> tirPlasma();
+                case "pique_nocturne" -> piqueNocturne();
+                case "salve_plasma" -> salvePlasma();
                 default -> false;
             };
         }
@@ -459,6 +462,132 @@ public final class SpellFx {
                 }
             }
             return age < 34;
+        }
+
+        // ------------------------------------------------------------------ Furie Nocturne
+        // plasma violet et bleu électrique, cœur blanc, ombre noire
+
+        static final int PLASMA_CORE = 0xF4EEFF;
+        static final int PLASMA_VIOLET = 0x8A4DFF;
+        static final int PLASMA_BLUE = 0x3AA8FF;
+        static final int SHADOW = 0x14001F;
+
+        /** Une boule de plasma qui part de la gueule, file vers la cible et explose. Renvoie true à l'impact. */
+        boolean plasmaShot(Vec3 from, Vec3 to, int localAge, int travel, double sway) {
+            if (localAge < 0) return false;
+            if (localAge == 0) {
+                storm("fury_cast", from);
+                burst(from, n(16), PLASMA_VIOLET, 0.3f, 0.12);
+            }
+            if (localAge <= travel) {
+                double t = localAge / (double) travel;
+                Vec3 path = to.subtract(from);
+                Vec3 head = from.add(path.scale(t)).add(up.scale(Math.sin(t * Math.PI) * sway));
+                glow(head, PLASMA_CORE, 0.55f, 1f, 4);
+                glow(head, PLASMA_VIOLET, 0.9f, 0.7f, 5);
+                glow(head, PLASMA_BLUE, 1.3f, 0.35f, 6);
+                burst(head, n(10), PLASMA_BLUE, 0.22f, 0.08);
+                double prevT = Math.max(0, (localAge - 1) / (double) travel);
+                Vec3 prev = from.add(path.scale(prevT)).add(up.scale(Math.sin(prevT * Math.PI) * sway));
+                double seg = prev.distanceTo(head);
+                for (double d = 0; d < seg; d += 0.25) {
+                    Vec3 p = prev.lerp(head, d / Math.max(0.01, seg));
+                    double a = (prevT + d) * 14 + age;
+                    glow(p, PLASMA_VIOLET, 0.3f, 0.85f, 10);
+                    glow(p.add(right.scale(Math.cos(a) * 0.3)).add(up.scale(Math.sin(a) * 0.3)), PLASMA_BLUE, 0.16f, 0.9f, 12);
+                    glow(p.add(right.scale(-Math.cos(a) * 0.3)).add(up.scale(-Math.sin(a) * 0.3)), PLASMA_CORE, 0.12f, 0.9f, 8);
+                }
+            }
+            if (localAge == travel) {
+                plasmaExplosion(to, 1f);
+                return true;
+            }
+            return false;
+        }
+
+        void plasmaExplosion(Vec3 at, float scale) {
+            storm("fury_impact", at);
+            vanilla(ParticleTypes.FLASH, at, 2, 0.2);
+            glow(at, PLASMA_CORE, 2.2f * scale, 0.9f, 6);
+            sphereBurst(at, n((int) (70 * scale)), PLASMA_VIOLET, 0.35f, 0.42 * scale);
+            sphereBurst(at, n((int) (50 * scale)), PLASMA_BLUE, 0.28f, 0.3 * scale);
+            sphereBurst(at, n((int) (25 * scale)), PLASMA_CORE, 0.22f, 0.18 * scale);
+            ring(at.add(0, 0.1, 0), 0.6, n(40), PLASMA_BLUE, 0.3f, 0);
+            for (int i = 0; i < n(40); i++) {
+                double a = Math.PI * 2 * i / n(40);
+                Vec3 v = new Vec3(Math.cos(a), 0.05, Math.sin(a)).scale(0.55 * scale);
+                glow(at.add(0, 0.15, 0), i % 2 == 0 ? PLASMA_VIOLET : PLASMA_BLUE, 0.3f, 0.9f, 14, v.x, v.y, v.z);
+            }
+            vanilla(ParticleTypes.REVERSE_PORTAL, at, 20, 0.8);
+            vanilla(ParticleTypes.ELECTRIC_SPARK, at, 16, 0.8);
+        }
+
+        Vec3 mouth() {
+            Entity e = level.getEntity(casterId);
+            Vec3 eye = e != null ? e.getEyePosition() : origin.add(0, 1.6, 0);
+            return eye.add(dir.scale(0.7)).add(0, -0.15, 0);
+        }
+
+        boolean tirPlasma() {
+            plasmaShot(mouth(), end, age, 5, 0.0);
+            if (age > 5 && age < 22) {
+                for (int i = 0; i < n(3); i++) rise(end.add(jitter(1.2)), i % 2 == 0 ? PLASMA_VIOLET : PLASMA_BLUE, 0.16f, 0.05);
+            }
+            return age < 24;
+        }
+
+        boolean salvePlasma() {
+            Vec3 from = mouth();
+            for (int shot = 0; shot < 3; shot++) {
+                Vec3 target = end.add(right.scale((shot - 1) * 1.2)).add(0, shot == 1 ? 0.3 : 0, 0);
+                plasmaShot(from.add(right.scale((shot - 1) * 0.3)), target, age - shot * 6, 5, (shot - 1) * 0.6);
+            }
+            if (age == 0) {
+                for (int i = 0; i < 24; i++) {
+                    double a = Math.PI * 2 * i / 24;
+                    glow(from.add(right.scale(Math.cos(a) * 0.6)).add(up.scale(Math.sin(a) * 0.6)), PLASMA_VIOLET, 0.2f, 0.9f, 12);
+                }
+            }
+            return age < 34;
+        }
+
+        boolean piqueNocturne() {
+            Vec3 start = origin.add(0, 1.0, 0);
+            Vec3 arrive = end.add(0, 1.0, 0);
+            int dive = 4;
+            if (age == 0) {
+                storm("fury_shadow", origin);
+                for (int i = 0; i < n(40); i++) glow(start.add(jitter(1.4)), SHADOW, 0.45f, 0.9f, 20);
+            }
+            if (age <= dive) {
+                double t = age / (double) dive;
+                Vec3 head = start.lerp(arrive, t);
+                double len = start.distanceTo(head);
+                Vec3 d = arrive.subtract(start).normalize();
+                for (double k = 0; k < len; k += 0.3) {
+                    Vec3 p = start.add(d.scale(k));
+                    glow(p.add(jitter(0.5)), SHADOW, 0.5f, 0.85f, 14);
+                    glow(p, PLASMA_VIOLET, 0.18f, 0.9f, 10);
+                }
+                for (int sgn = -1; sgn <= 1; sgn += 2) {
+                    for (int i = 0; i <= 10; i++) {
+                        double span = i / 10.0;
+                        Vec3 tip = head.add(right.scale(sgn * span * 2.4)).add(0, -span * span * 0.6, 0).subtract(d.scale(span * 0.8));
+                        glow(tip, i == 10 ? PLASMA_BLUE : SHADOW, 0.3f, 0.95f, 6);
+                    }
+                }
+            }
+            if (age == dive) {
+                storm("fury_dive", end);
+                plasmaExplosion(end.add(0, 0.5, 0), 1.2f);
+                vanilla(ParticleTypes.SONIC_BOOM, end.add(0, 1, 0), 1, 0);
+            }
+            if (age >= dive && age <= dive + 10) {
+                double r = 4.0 * (age - dive) / 10.0;
+                ring(end.add(0, 0.2, 0), r, n(56), PLASMA_VIOLET, 0.32f, 0.03);
+                ring(end.add(0, 0.3, 0), r * 0.85, n(36), PLASMA_BLUE, 0.24f, 0);
+            }
+            return age < 22;
         }
 
         // ------------------------------------------------------------------ primitives

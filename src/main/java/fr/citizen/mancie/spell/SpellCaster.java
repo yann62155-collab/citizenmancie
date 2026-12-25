@@ -61,15 +61,19 @@ public final class SpellCaster {
     private static void startVisualAnimation(ServerPlayer p, Spell spell) {
         VISUAL_ANIMATIONS.put(p.getUUID(), new VisualAnimation(level(p), spell.id(),
                 p.position().add(0, 0.15, 0), p.getLookAngle()));
-        Vec3 visualOrigin = p.position().add(0, 0.15, 0);
+        Vec3 visualOrigin = spell == Spell.PIQUE_NOCTURNE
+                ? DIVE_START.getOrDefault(p.getUUID(), p.position().add(0, 0.15, 0))
+                : p.position().add(0, 0.15, 0);
         Vec3 look = p.getLookAngle();
         double reach = switch (spell) {
             case TRAIT_DE_FEU -> 20;
             case LAME_DE_SANG -> 16;
             case DRAIN_DE_SANG, SOUFFLE_DRAGON_BLANC, SOUFFLE_DRAGON_NOIR -> 12;
+            case TIR_PLASMA, SALVE_PLASMA -> 32;
             default -> 0;
         };
-        Vec3 end = reach > 0 ? raycast(p, reach).end() : visualOrigin;
+        Vec3 end = spell == Spell.PIQUE_NOCTURNE ? p.position().add(0, 0.15, 0)
+                : reach > 0 ? raycast(p, reach).end() : visualOrigin;
         int lv = p.getData(ModAttachments.DATA).level(spell);
         // envoi uniquement aux joueurs qui ont le mod (joueurs console / anciennes versions exclus)
         SpellVisualPayload payload = new SpellVisualPayload(visualOrigin.x, visualOrigin.y, visualOrigin.z,
@@ -106,6 +110,9 @@ public final class SpellCaster {
             }
             case "souffle_dragon_blanc", "rugissement_dragon_blanc", "ailes_dragon_blanc" -> {
                 main = ParticleTypes.SNOWFLAKE; accent = BLUE_EMBER;
+            }
+            case "tir_plasma", "pique_nocturne", "salve_plasma" -> {
+                main = ParticleTypes.REVERSE_PORTAL; accent = PLASMA;
             }
             default -> {
                 main = ParticleTypes.ELECTRIC_SPARK; accent = RED_EMBER;
@@ -355,6 +362,7 @@ public final class SpellCaster {
             }
         }
         tickVisualAnimation(player);
+        tickSalvo(player);
     }
 
     private static void animateBeam(ServerPlayer p, Hit hit, ParticleOptions particle,
@@ -420,6 +428,7 @@ public final class SpellCaster {
         }
 
         power = SpellLevels.power(p, s);
+        if (s.mancie() == Mancie.FURIE_NOCTURNE && p.level().isNight()) power *= 1.25f;
         TOUCHED.clear();
         boolean ok;
         try {
@@ -439,6 +448,9 @@ public final class SpellCaster {
             case SOUFFLE_DRAGON_NOIR -> souffle(p, false);
             case RUGISSEMENT_DRAGON_NOIR -> rugissement(p, false);
             case AILES_DRAGON_NOIR -> ailes(p, false);
+            case TIR_PLASMA -> tirPlasma(p);
+            case PIQUE_NOCTURNE -> piqueNocturne(p);
+            case SALVE_PLASMA -> salvePlasma(p);
         };
         } finally {
             power = 1f;
@@ -475,6 +487,9 @@ public final class SpellCaster {
     }
 
     public static void clear(UUID id) {
+        DIVE_START.remove(id);
+        SALVOS.remove(id);
+        SALVO_POWER.remove(id);
         COOLDOWNS.remove(id);
         BEAM_ANIMATIONS.remove(id);
         VISUAL_ANIMATIONS.remove(id);
@@ -707,6 +722,124 @@ public final class SpellCaster {
         }
         sound(p, SoundEvents.ENDER_DRAGON_FLAP, blanc ? 1.2f : 0.8f);
         return true;
+    }
+
+    // ------------------------------------------------------------------ Furie Nocturne
+
+    private static final DustParticleOptions PLASMA = new DustParticleOptions(new Vector3f(0.55f, 0.3f, 1.0f), 1.8f);
+    /** Départ du dernier piqué : l'effet visuel part de là et non du point d'arrivée. */
+    private static final Map<UUID, Vec3> DIVE_START = new HashMap<>();
+    /** Salves de plasma en cours : tirs restants et prochain tick de tir. */
+    private static final Map<UUID, int[]> SALVOS = new HashMap<>();
+    private static final Map<UUID, Float> SALVO_POWER = new HashMap<>();
+
+    private static boolean tirPlasma(ServerPlayer p) {
+        Hit hit = raycast(p, 32);
+        plasmaLine(p, p.getEyePosition().add(0, -0.2, 0), hit.end());
+        plasmaImpact(p, hit.end(), hit.target(), 7f, 3f, 3.0);
+        sound(p, SoundEvents.ENDER_DRAGON_SHOOT, 1.6f);
+        return true;
+    }
+
+    private static boolean piqueNocturne(ServerPlayer p) {
+        Vec3 start = p.position();
+        Vec3 look = p.getLookAngle();
+        Vec3 eye = p.getEyePosition();
+        BlockHitResult block = p.level().clip(new ClipContext(eye, eye.add(look.scale(10)),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+        double dist = block.getType() == HitResult.Type.MISS ? 10 : Math.max(0, eye.distanceTo(block.getLocation()) - 0.8);
+        Vec3 dest = start;
+        for (double d = dist; d >= 0; d -= 0.5) {
+            Vec3 cand = start.add(look.scale(d));
+            if (p.level().noCollision(p, p.getBoundingBox().move(cand.subtract(start)))) {
+                dest = cand;
+                break;
+            }
+        }
+        DIVE_START.put(p.getUUID(), start.add(0, 0.15, 0));
+        level(p).sendParticles(ParticleTypes.LARGE_SMOKE, start.x, start.y + 1, start.z, 30, 0.4, 0.6, 0.4, 0.02);
+        p.teleportTo(dest.x, dest.y, dest.z);
+        p.fallDistance = 0;
+        p.addEffect(eff(MobEffects.INVISIBILITY, 40, 0));
+
+        for (LivingEntity e : around(p, 4)) {
+            damage(p, e, 6f);
+            e.addEffect(eff(MobEffects.MOVEMENT_SLOWDOWN, 60, 2));
+            e.knockback(1.3, p.getX() - e.getX(), p.getZ() - e.getZ());
+            e.hurtMarked = true;
+        }
+        ring(p, 4, ParticleTypes.REVERSE_PORTAL);
+        level(p).sendParticles(PLASMA, dest.x, dest.y + 0.5, dest.z, 40, 1.5, 0.3, 1.5, 0.05);
+        p.level().playSound(null, dest.x, dest.y, dest.z, SoundEvents.PHANTOM_SWOOP, SoundSource.PLAYERS, 1.4f, 0.6f);
+        p.level().playSound(null, dest.x, dest.y, dest.z, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.PLAYERS, 1.2f, 0.7f);
+        return true;
+    }
+
+    private static boolean salvePlasma(ServerPlayer p) {
+        SALVOS.put(p.getUUID(), new int[]{3, p.getServer().getTickCount()});
+        SALVO_POWER.put(p.getUUID(), power);
+        return true;
+    }
+
+    private static void tickSalvo(ServerPlayer p) {
+        int[] s = SALVOS.get(p.getUUID());
+        if (s == null) return;
+        int now = p.getServer().getTickCount();
+        if (now < s[1]) return;
+        if (!p.isAlive()) {
+            SALVOS.remove(p.getUUID());
+            SALVO_POWER.remove(p.getUUID());
+            return;
+        }
+        float saved = power;
+        power = SALVO_POWER.getOrDefault(p.getUUID(), 1f);
+        TOUCHED.clear();
+        try {
+            Hit hit = raycast(p, 32);
+            plasmaLine(p, p.getEyePosition().add(0, -0.2, 0), hit.end());
+            plasmaImpact(p, hit.end(), hit.target(), 4f, 4f, 3.0);
+            sound(p, SoundEvents.ENDER_DRAGON_SHOOT, 1.8f - s[0] * 0.1f);
+        } finally {
+            power = saved;
+        }
+        SpellLevels.train(p, Spell.SALVE_PLASMA, TOUCHED.size());
+        TOUCHED.clear();
+        s[0]--;
+        s[1] = now + 6;
+        if (s[0] <= 0) {
+            SALVOS.remove(p.getUUID());
+            SALVO_POWER.remove(p.getUUID());
+        }
+    }
+
+    private static void plasmaLine(ServerPlayer p, Vec3 from, Vec3 to) {
+        Vec3 delta = to.subtract(from);
+        double len = delta.length();
+        if (len < 0.01) return;
+        Vec3 step = delta.normalize().scale(0.5);
+        Vec3 pos = from;
+        for (double d = 0; d < len; d += 0.5) {
+            level(p).sendParticles(PLASMA, pos.x, pos.y, pos.z, 1, 0.03, 0.03, 0.03, 0);
+            pos = pos.add(step);
+        }
+    }
+
+    /** Explosion de plasma sans dégât aux blocs. */
+    private static void plasmaImpact(ServerPlayer p, Vec3 at, LivingEntity direct, float directDmg, float splash, double radius) {
+        if (direct != null) damage(p, direct, directDmg);
+        AABB box = new AABB(at, at).inflate(radius);
+        for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, box,
+                e -> e != p && e != direct && e.isAlive() && !e.isSpectator() && e.distanceToSqr(at) <= radius * radius)) {
+            damage(p, e, splash);
+            Vec3 away = e.position().subtract(at);
+            e.knockback(0.9, -away.x, -away.z);
+            e.hurtMarked = true;
+        }
+        ServerLevel lvl = level(p);
+        lvl.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+        lvl.sendParticles(PLASMA, at.x, at.y, at.z, 40, 0.8, 0.8, 0.8, 0.1);
+        lvl.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y, at.z, 30, 0.5, 0.5, 0.5, 0.2);
+        p.level().playSound(null, at.x, at.y, at.z, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 1.6f, 0.6f);
     }
 
     // ------------------------------------------------------------------ Outils

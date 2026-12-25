@@ -73,9 +73,15 @@ Les mancies primordiales demandent Citizen Factions : seul un membre de la facti
 « Monter le dragon primordial » (Primodiau par défaut) peut les apprendre et les lancer. S'il perd ce grade,
 il garde les sorts dans son grimoire mais ne peut plus les lancer.
 
+| ☾ Furie Nocturne | `tir_plasma` | Boule de plasma 32 blocs : 7 dégâts à la cible, 3 dégâts + recul à 3 blocs | 4 s |
+| | `pique_nocturne` | Fonce invisible sur 10 blocs, frappe à l'arrivée : 6 dégâts, recul, ralentissement à 4 blocs | 20 s |
+| | `salve_plasma` | Trois tirs de plasma d'affilée : 4 dégâts chacun à 3 blocs | 30 s |
+
+La Furie Nocturne est une mancie offensive : **+25 % de puissance la nuit**. Coûts : 30, 45 et 60 mana.
+
 Aucun sort ne met le feu aux blocs (sécurité pour les villes en bois).
 Les sorts blessent aussi les joueurs, même si le PvP est désactivé sur le serveur.
-Mancies valides pour `/mancie ecole` : `pyromancie`, `luminomancie`, `hematomancie`, `dragonblanc`, `dragonnoir`.
+Mancies valides pour `/mancie ecole` : `pyromancie`, `luminomancie`, `hematomancie`, `furynocturne`, `dragonblanc`, `dragonnoir`.
 
 ## Compilation
 Pousser sur la branche `main` du dépôt GitHub : GitHub Actions compile et publie le `.jar` dans **Releases**.
