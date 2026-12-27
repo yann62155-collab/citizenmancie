@@ -207,6 +207,7 @@ public final class SpellFx {
                 }
             }
             for (int i = 0; i < n(6); i++) rise(c.add(rnd.nextGaussian() * 2.5, 0.2, rnd.nextGaussian() * 2.5), 0xFF4A00, 0.16f, 0.08);
+            if (age >= 4 && age < 18 && age % 2 == 0) geyser(caster(), 0xFF7A1A, 0xFFE070);
             return age < 34;
         }
 
@@ -221,6 +222,7 @@ public final class SpellFx {
                 }
             }
             if (age % 3 == 0) vanilla(ParticleTypes.SMALL_FLAME, c.add(0, 1, 0), 4, 0.4);
+            if (age % 2 == 0) sparkRain(caster(), 2.0, 0xFFB040, 4.5);
             return age < 60;
         }
 
@@ -261,6 +263,7 @@ public final class SpellFx {
             if (age < 16) {
                 for (int i = 0; i < n(8); i++) spark(c.add(jitter(5)), 0xFFFFFF, 0.15f, 20, 0, 0, 0);
             }
+            if (age < 20) sparkRain(chest(), 5.0, 0xFFFFFF, 6);
             return age < 22;
         }
 
@@ -282,6 +285,7 @@ public final class SpellFx {
                 }
                 glow(eye, 0xFFFFFF, 0.6f, 0.9f, 4);
             }
+            if (age < 50 && age % 2 == 0) runeCircle(c.add(0, 0.08, 0), 2.6, 0xFFE38A, 0x8FF0FF, Math.min(1, age / 8.0));
             return age < 52;
         }
 
@@ -307,6 +311,15 @@ public final class SpellFx {
             if (age == 14) {
                 storm("hemato_absorb", to);
                 sphereBurst(to, n(24), 0xFF2040, 0.2f, 0.08);
+            }
+            if (age < 18) {
+                Vec3 to2 = chest();
+                double len = end.distanceTo(to2);
+                for (double d = 0; d < len; d += 0.5) {
+                    Vec3 pt = end.lerp(to2, d / len).add(0, Math.sin(d * 3 + age) * 0.06, 0);
+                    glow(pt, 0x8A0010, 0.3f, 0.5f, 2);
+                    glow(pt, 0xFF4060, 0.1f, 1f, 2);
+                }
             }
             return age < 28;
         }
@@ -410,6 +423,11 @@ public final class SpellFx {
                 }
                 if (blanc) vanilla(ParticleTypes.SNOWFLAKE, c.add(0, 1, 0), 10, 3);
                 else vanilla(ParticleTypes.ELECTRIC_SPARK, c.add(0, 1, 0), 12, 3);
+            }
+            if (blanc && age < 26) sparkRain(c, 7.0, 0xE6F6FF, 8);
+            if (!blanc && age < 20 && age % 4 == 0) {
+                Vec3 a = c.add(rnd.nextGaussian() * 4, 7, rnd.nextGaussian() * 4);
+                lightning(a, a.add(rnd.nextGaussian(), -7, rnd.nextGaussian()), 0xFFFFFF, 0xFF2030);
             }
             return age < 32;
         }
@@ -543,6 +561,7 @@ public final class SpellFx {
                     glow(from.add(right.scale(Math.cos(a) * 0.6)).add(up.scale(Math.sin(a) * 0.6)), PLASMA_VIOLET, 0.2f, 0.9f, 12);
                 }
             }
+            if (age > 4 && age % 2 == 0) sparkRain(end, 3.0, 0x9A5CFF, 7);
             return age < 34;
         }
 
@@ -597,13 +616,14 @@ public final class SpellFx {
         Vec3 groundPos;
 
         boolean luneDeSang() {
-            if (groundPos == null) groundPos = ground();
+            // centré sur le lanceur : pentagramme à ses pieds, lune rouge immobile au-dessus
+            if (groundPos == null) groundPos = caster();
             Vec3 g = groundPos.add(0, 0.08, 0);
             int form = 16, fall = 20, impact = 26;
             double R = 7.0;
             // --- pentagramme géant qui se trace au sol
             double prog = Math.min(1.0, age / (double) form);
-            if (age == 0) storm("hemato_moon", g.add(0, 10, 0));
+            if (age == 0) storm("hemato_moon", g.add(0, 7.5, 0));
             if (age < impact + 18 && age % 2 == 0) {
                 ring(g, R * Math.min(1, prog * 1.4), n(110), 0xC00020, 0.3f, 0);
                 ring(g, (R - 0.5) * Math.min(1, prog * 1.4), n(90), 0x5A0010, 0.24f, 0);
@@ -620,19 +640,24 @@ public final class SpellFx {
                 }
                 for (int k = 0; k < n(6); k++) rise(g.add(rnd.nextGaussian() * R * 0.5, 0, rnd.nextGaussian() * R * 0.5), 0x8A0010, 0.2f, 0.05);
             }
-            // --- la lune de sang se forme au-dessus, puis s'écrase
-            if (age <= impact) {
-                double h = age < fall ? 10 : 10 - 10 * (age - fall) / (double) (impact - fall);
-                double r = 2.6 * Math.min(1, age / 10.0);
-                Vec3 m = g.add(0, h, 0);
-                for (int k = 0; k < n(60); k++) {
-                    double a = rnd.nextDouble() * Math.PI * 2, d = Math.sqrt(rnd.nextDouble()) * r;
-                    double x = Math.cos(a) * d, y = Math.sin(a) * d;
-                    boolean shadow = (x + r * 0.45) * (x + r * 0.45) + (y - r * 0.2) * (y - r * 0.2) < r * r * 0.55;
-                    glow(m.add(right.scale(x)).add(0, y, 0), shadow ? 0x2A0006 : 0xE0102C, 0.4f, 0.9f, 3);
+            // --- la lune de sang apparaît au-dessus du lanceur et reste suspendue
+            if (age < impact + 22) {
+                double r = 2.6 * Math.min(1, age / 10.0) * (age > impact + 12 ? Math.max(0, 1 - (age - impact - 12) / 10.0) : 1);
+                Vec3 m = g.add(0, 7.5 + Math.sin(age * 0.15) * 0.15, 0);
+                for (int k = 0; k < n(110); k++) {
+                    Vec3 u = new Vec3(rnd.nextGaussian(), rnd.nextGaussian(), rnd.nextGaussian()).normalize();
+                    double d = r * (0.75 + 0.25 * rnd.nextDouble());
+                    double x = u.x * d, y = u.y * d, z = u.z * d;
+                    boolean shadow = (x + r * 0.5) * (x + r * 0.5) + (y - r * 0.25) * (y - r * 0.25) + z * z < r * r * 0.5;
+                    glow(m.add(x, y, z), shadow ? 0x2A0006 : (k % 5 == 0 ? 0xFF4A60 : 0xD0102C), 0.45f, 0.9f, 3);
                 }
                 glow(m, 0xFF3048, (float) (r * 1.3), 0.4f, 3);
-                for (int k = 0; k < n(5); k++) glow(m.add(jitter(r)), 0xB00018, 0.18f, 0.9f, 22, 0, -0.3, 0);
+                if (age >= fall && age <= impact) glow(m, 0xFF5070, (float) (r * 2.2), 0.25f, 3);
+                for (int k = 0; k < n(4); k++) glow(m.add(jitter(r)), 0xB00018, 0.18f, 0.9f, 22, 0, -0.3, 0);
+                if (age == impact) {
+                    vanilla(ParticleTypes.FLASH, m, 1, 0);
+                    for (double y = 0; y < 7.5; y += 0.35) glow(m.add(0, -y, 0), 0xFF2040, 0.5f, 0.8f, 6);
+                }
             }
             // --- impact : piques de sang qui jaillissent du pentagramme
             if (age == impact) {
@@ -731,6 +756,7 @@ public final class SpellFx {
             if (age > impact && age < impact + 30 && age % 2 == 0) {
                 brush("fx_embers", g, 0xFF5A00, 0.24f, 0.95f, 24, 0, 0.1, 0, 4.5, 1.2f, 1.2f, 0);
             }
+            if (age >= impact && age < impact + 14 && age % 2 == 0) geyser(g, 0xFF5A00, 0xFFE070);
             return age < impact + 32;
         }
 
@@ -817,6 +843,7 @@ public final class SpellFx {
                 for (int k = 0; k < n(3); k++) spark(tip.add(jitter(0.8)), 0xFFF6C8, 0.15f, 18, 0, 0.05, 0);
                 if (age == start) vanilla(ParticleTypes.FLASH, from, 1, 0);
             }
+            if (age >= 8 && age < stop && age % 2 == 0) sparkRain(e.position(), 4.0, 0xFFF0B0, 8);
             return age < stop + 6;
         }
 
@@ -836,6 +863,34 @@ public final class SpellFx {
                 if (scale >= 1) glow(pt.add(r.scale(Math.cos(a) * 0.35)).add(u2.scale(Math.sin(a) * 0.35)), 0x8FF0FF, 0.13f, 0.9f, 4);
             }
             if (scale >= 1) ring2(from, d, r, u2, 0.45 + 0.1 * Math.sin(age * 0.5), 18, 0xFFE38A);
+        }
+
+        /** Pluie d'étincelles qui tombent autour d'un point. */
+        void sparkRain(Vec3 c, double radius, int rgb, double height) {
+            for (int k = 0; k < n(3); k++) {
+                Vec3 p = c.add((rnd.nextDouble() - 0.5) * radius * 2, height * (0.7 + rnd.nextDouble() * 0.3), (rnd.nextDouble() - 0.5) * radius * 2);
+                brush("fx_star", p, rgb, 0.22f, 1f, 26, 0, -0.35, 0, 0, -4f, 0.3f, 0);
+            }
+        }
+
+        /** Geyser qui jaillit du sol et retombe. */
+        void geyser(Vec3 c, int rgb, int hot) {
+            brush("fx_jet", c.add(0, 0.2, 0), rgb, 0.3f, 0.95f, 26, 0, 0.75, 0, 0, -14f, 0.2f, 0.32);
+            brush("fx_jet_sparks", c.add(0, 0.2, 0), hot, 0.2f, 1f, 22, 0, 0.9, 0, 0, -14f, 0.2f, 0.28);
+        }
+
+        /** Cercle runique qui tourne au sol : anneaux, glyphes et rayons. */
+        void runeCircle(Vec3 c, double r, int main, int accent, double app) {
+            double rr = r * app;
+            ring(c, rr, n(70), main, 0.24f, 0);
+            ring(c.add(0, 0.02, 0), rr * 0.62, n(46), accent, 0.2f, 0);
+            for (int k = 0; k < 12; k++) {
+                double a = Math.PI * 2 * k / 12 + age * 0.04;
+                Vec3 gpt = c.add(Math.cos(a) * rr, 0.03, Math.sin(a) * rr);
+                Vec3 t = new Vec3(-Math.sin(a), 0, Math.cos(a));
+                for (int m = -1; m <= 1; m++) glow(gpt.add(t.scale(m * 0.14)), accent, 0.16f, 0.95f, 3);
+                if (k % 2 == 0) for (double q = 0.62; q < 1; q += 0.1) glow(c.add(Math.cos(a) * rr * q, 0.03, Math.sin(a) * rr * q), main, 0.12f, 0.9f, 3);
+            }
         }
 
         void ring2(Vec3 c, Vec3 axis, Vec3 a, Vec3 b, double r, int pts, int rgb) {

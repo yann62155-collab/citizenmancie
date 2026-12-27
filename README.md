@@ -82,7 +82,7 @@ Sorts ultimes, donnés **un par un** par le staff avec `/mancie donner` (jamais 
 
 | Mancie | id | Effet | Coût | Recharge |
 |---|---|---|---|---|
-| ❤ Hématomancie | `lune_de_sang` | Pentagramme géant, lune de sang qui s'écrase et piques de sang (24 blocs) : 10 dégâts au centre, 5 à 7 blocs, flétrissement, soin d'une part du sang versé | 70 mana + 2 cœurs | 90 s |
+| ❤ Hématomancie | `lune_de_sang` | Pentagramme géant sous le lanceur, lune rouge suspendue au-dessus, piques de sang : 10 dégâts près du lanceur, 5 jusqu'à 7 blocs, flétrissement, soin d'une part du sang versé | 70 mana + 2 cœurs | 90 s |
 | ✹ Pyromancie | `comete_de_feu` | Le feu entoure le lanceur, puis une comète tombe du ciel (30 blocs) : 12 dégâts au centre, 6 à 6 blocs, brûlure 6 s, recul | 80 mana | 90 s |
 | ☀ Luminomancie | `laser_divin` | Une cathédrale de lumière se matérialise, puis rayon sacré 3 s qui suit le regard (24 blocs) : 2 dégâts / 0,25 s, double contre les morts-vivants | 75 mana | 90 s |
 

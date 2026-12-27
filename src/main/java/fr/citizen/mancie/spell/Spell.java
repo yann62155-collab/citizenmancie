@@ -42,7 +42,7 @@ public enum Spell {
 
     // --- Sorts héréditaires : sorts ultimes, donnés un par un par le staff (jamais par /mancie ecole)
     LUNE_DE_SANG("lune_de_sang", Mancie.HEMATOMANCIE, "Lune de sang",
-            "Héréditaire. Coûte 2 cœurs : un pentagramme géant se trace, une lune de sang s'écrase et des piques jaillissent (24 blocs) : 10 dégâts au centre, 5 à 7 blocs, flétrissement, et tu récupères une part du sang versé.", 1800, 4, 70),
+            "Héréditaire. Coûte 2 cœurs : un pentagramme géant se trace sous toi, une lune rouge apparaît au-dessus et des piques de sang jaillissent : 10 dégâts près de toi, 5 jusqu'à 7 blocs, flétrissement, et tu récupères une part du sang versé.", 1800, 4, 70),
     COMETE_DE_FEU("comete_de_feu", Mancie.PYROMANCIE, "Comète de feu",
             "Héréditaire. Le feu t'entoure puis une comète tombe du ciel sur la zone visée (30 blocs) : 12 dégâts au centre, 6 à 6 blocs, brûlure 6 s et recul.", 1800, 0, 80),
     LASER_DIVIN("laser_divin", Mancie.LUMINOMANCIE, "Laser divin",

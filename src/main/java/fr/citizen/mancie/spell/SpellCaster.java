@@ -70,7 +70,7 @@ public final class SpellCaster {
             case LAME_DE_SANG -> 16;
             case DRAIN_DE_SANG, SOUFFLE_DRAGON_BLANC, SOUFFLE_DRAGON_NOIR -> 12;
             case TIR_PLASMA, SALVE_PLASMA, COMETE_DE_FEU -> 32;
-            case LUNE_DE_SANG, LASER_DIVIN -> 24;
+            case LASER_DIVIN -> 24;
             default -> 0;
         };
         Vec3 end = spell == Spell.PIQUE_NOCTURNE ? p.position().add(0, 0.15, 0)
@@ -893,14 +893,14 @@ public final class SpellCaster {
     }
 
     private static boolean luneDeSang(ServerPlayer p) {
-        Vec3 at = groundAt(p, raycast(p, 24).end());
+        Vec3 at = p.position();
         ServerLevel lvl = level(p);
         Fallback.send(lvl, BLOOD, at.x, at.y + 9, at.z, 60, 1.2, 1.2, 1.2, 0);
         p.level().playSound(null, at.x, at.y, at.z, SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 2f, 0.5f);
         later(p, Spell.LUNE_DE_SANG, 26, () -> {
             float dealt = 0;
             for (LivingEntity e : near(p, at, 7)) {
-                float dmg = e.distanceToSqr(at) <= 4 ? 10f : 5f;
+                float dmg = e.distanceToSqr(at) <= 9 ? 10f : 5f;
                 damage(p, e, dmg);
                 dealt += dmg * power;
                 e.addEffect(eff(MobEffects.WITHER, 80, 0));
