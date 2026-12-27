@@ -158,6 +158,7 @@ public class SpellWheelScreen extends Screen {
             arc(g, cx, cy, INNER, OUTER, a0, a1, fill);
             // liseré de la couleur de la mancie
             arc(g, cx, cy, OUTER - 4, OUTER, a0, a1, cd ? 0xFF555555 : s.mancie().color());
+            if (s.hereditary()) arc(g, cx, cy, INNER, INNER + 3, a0, a1, GOLD);
         }
 
         // Symboles et recharges dans chaque case
@@ -203,7 +204,7 @@ public class SpellWheelScreen extends Screen {
             String bonus = lv > 1 ? "  +" + (lv - 1) * 10 + " %" : "";
             drawCentered(g, s.displayName() + "  ·  Niveau " + lv + bonus, cx, y, s.mancie().color());
             int cd = ClientSpellData.remainingSeconds(s.id());
-            String info = s.mancie().displayName() + " · " + s.manaCost() + " mana"
+            String info = s.mancie().displayName() + (s.hereditary() ? " · Héréditaire" : "") + " · " + s.manaCost() + " mana"
                     + (cd > 0 ? " · recharge " + cd + " s" : !enoughMana(s) ? " · mana insuffisant" : " · prêt");
             drawCentered(g, info, cx, y + 11, 0xFFB8AE95);
             drawCentered(g, s.description(), cx, y + 22, 0xFFE8DDBF);

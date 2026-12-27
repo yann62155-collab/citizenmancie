@@ -129,6 +129,9 @@ public final class SpellFx {
                 case "tir_plasma" -> tirPlasma();
                 case "pique_nocturne" -> piqueNocturne();
                 case "salve_plasma" -> salvePlasma();
+                case "lune_de_sang" -> luneDeSang();
+                case "comete_de_feu" -> cometeDeFeu();
+                case "laser_divin" -> laserDivin();
                 default -> false;
             };
         }
@@ -588,6 +591,146 @@ public final class SpellFx {
                 ring(end.add(0, 0.3, 0), r * 0.85, n(36), PLASMA_BLUE, 0.24f, 0);
             }
             return age < 22;
+        }
+
+        // ------------------------------------------------------------------ Sorts héréditaires
+
+        Vec3 ground() {
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(end.add(0, 1, 0), end.add(0, -12, 0),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    net.minecraft.world.phys.shapes.CollisionContext.empty()));
+            return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? end : hit.getLocation();
+        }
+
+        Vec3 groundPos;
+
+        boolean luneDeSang() {
+            if (groundPos == null) groundPos = ground();
+            Vec3 g = groundPos;
+            int fall = 14, impact = 20;
+            if (age == 0) storm("hemato_moon", g.add(0, 9, 0));
+            if (age < impact) ring(g.add(0, 0.1, 0), 5, n(56), 0x8A0010, 0.22f, 0);
+            if (age <= impact) {
+                double h = age < fall ? 9 : 9 - 9 * (age - fall) / (double) (impact - fall);
+                double r = 1.8 * Math.min(1, age / 8.0);
+                Vec3 m = g.add(0, h, 0);
+                for (int i = 0; i < n(70); i++) {
+                    double a = rnd.nextDouble() * Math.PI * 2, d = Math.sqrt(rnd.nextDouble()) * r;
+                    double x = Math.cos(a) * d, y = Math.sin(a) * d;
+                    boolean shadow = (x + r * 0.45) * (x + r * 0.45) + (y - r * 0.2) * (y - r * 0.2) < r * r * 0.55;
+                    glow(m.add(right.scale(x)).add(0, y, 0), shadow ? 0x3A0008 : 0xE0102C, 0.35f, 0.9f, 3);
+                }
+                glow(m, 0xFF3048, (float) (r * 1.2), 0.35f, 3);
+                for (int i = 0; i < n(4); i++) glow(m.add(jitter(r)), 0xB00018, 0.16f, 0.9f, 20, 0, -0.25, 0);
+            }
+            if (age == impact) {
+                storm("hemato_moon_impact", g);
+                sphereBurst(g.add(0, 0.5, 0), n(90), 0xD0102C, 0.35f, 0.45);
+                sphereBurst(g.add(0, 0.5, 0), n(40), 0x3A0008, 0.4f, 0.25);
+                vanilla(ParticleTypes.DAMAGE_INDICATOR, g.add(0, 1, 0), 12, 1.5);
+            }
+            if (age >= impact && age <= impact + 12) {
+                double r = 5.0 * (age - impact) / 12.0;
+                ring(g.add(0, 0.2, 0), r, n(60), 0xE0102C, 0.32f, 0.04);
+                ring(g.add(0, 0.3, 0), r * 0.8, n(36), 0x3A0008, 0.3f, 0);
+            }
+            if (age > impact + 2 && age < impact + 18) {
+                Vec3 to = chest();
+                for (int s2 = 0; s2 < n(6); s2++) {
+                    double t = rnd.nextDouble();
+                    Vec3 pt = g.add(0, 1, 0).lerp(to, t).add(0, Math.sin(t * Math.PI) * 2, 0);
+                    Vec3 v = to.subtract(pt).normalize().scale(0.3);
+                    glow(pt, 0xFF2040, 0.2f, 0.9f, 10, v.x, v.y, v.z);
+                }
+            }
+            return age < impact + 20;
+        }
+
+        boolean cometeDeFeu() {
+            if (groundPos == null) groundPos = ground();
+            Vec3 g = groundPos;
+            int impact = 24;
+            Vec3 sky = g.add(right.scale(-7)).add(0, 26, 0).subtract(dir.scale(4));
+            if (age == 0) storm("pyro_comet_trail", sky);
+            if (age < impact) {
+                double warn = 1 + 5 * age / (double) impact;
+                ring(g.add(0, 0.1, 0), warn, n(48), 0xFF5A00, 0.24f, 0);
+                ring(g.add(0, 0.12, 0), 6, n(40), 0x7A1A00, 0.18f, 0);
+                double t = age / (double) impact;
+                t = t * t;
+                Vec3 head = sky.lerp(g, t);
+                Vec3 back = sky.subtract(g).normalize();
+                glow(head, 0xFFF4C0, 1.1f, 1f, 3);
+                glow(head, 0xFF8A1A, 2.0f, 0.7f, 4);
+                glow(head, 0xFF2A00, 3.0f, 0.35f, 5);
+                for (int i = 0; i < n(30); i++) {
+                    double d = rnd.nextDouble() * 6;
+                    Vec3 pt = head.add(back.scale(d)).add(jitter(0.5 + d * 0.15));
+                    glow(pt, i % 3 == 0 ? 0xFFE070 : i % 3 == 1 ? 0xFF6A00 : 0xFF2400, (float) (0.5 - d * 0.06), 0.85f, 10);
+                }
+                vanilla(ParticleTypes.LARGE_SMOKE, head.add(back.scale(2)), 4, 0.4);
+                vanilla(ParticleTypes.LAVA, head, 2, 0.3);
+            }
+            if (age == impact) {
+                storm("pyro_comet_impact", g);
+                vanilla(ParticleTypes.FLASH, g.add(0, 1, 0), 3, 0.5);
+                sphereBurst(g.add(0, 0.5, 0), n(120), 0xFF7A1A, 0.4f, 0.6);
+                sphereBurst(g.add(0, 0.5, 0), n(60), 0xFFE070, 0.3f, 0.35);
+                for (int i = 0; i < n(30); i++) {
+                    Vec3 v = new Vec3(rnd.nextGaussian() * 0.25, 0.5 + rnd.nextDouble() * 0.5, rnd.nextGaussian() * 0.25);
+                    glow(g.add(0, 0.3, 0), 0xFF4A00, 0.3f, 0.9f, 30, v.x, v.y, v.z);
+                }
+            }
+            if (age >= impact && age <= impact + 14) {
+                double r = 6.5 * (age - impact) / 14.0;
+                ring(g.add(0, 0.2, 0), r, n(70), 0xFF6A00, 0.36f, 0.05);
+                ring(g.add(0, 0.25, 0), r * 0.85, n(40), 0xFFD060, 0.26f, 0);
+            }
+            if (age > impact && age < impact + 30) {
+                for (int i = 0; i < n(5); i++) rise(g.add(rnd.nextGaussian() * 2.5, 0.2, rnd.nextGaussian() * 2.5), 0xFF4A00, 0.2f, 0.08);
+            }
+            return age < impact + 32;
+        }
+
+        boolean laserDivin() {
+            Entity e = level.getEntity(casterId);
+            if (e == null) return age < 64;
+            Vec3 eye = e.getEyePosition();
+            Vec3 look = e.getLookAngle();
+            Vec3 tip = eye.add(look.scale(24));
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, tip,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e));
+            if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) tip = hit.getLocation();
+            Vec3 from = eye.add(look.scale(0.7)).add(0, -0.25, 0);
+            if (age == 0) storm("lumino_laser_charge", from);
+            if (age < 62) {
+                double len = from.distanceTo(tip);
+                Vec3 d = tip.subtract(from).normalize();
+                Vec3 r = d.cross(new Vec3(0, 1, 0));
+                if (r.lengthSqr() < 1.0E-4) r = new Vec3(1, 0, 0);
+                r = r.normalize();
+                Vec3 u2 = r.cross(d).normalize();
+                float pulse = 1f + 0.25f * (float) Math.sin(age * 0.9);
+                for (double k = 0; k < len; k += 0.35) {
+                    Vec3 pt = from.add(d.scale(k));
+                    glow(pt, 0xFFFFFF, 0.18f * pulse, 1f, 2);
+                    glow(pt, 0xFFE38A, 0.45f * pulse, 0.5f, 2);
+                    double a = k * 1.6 - age * 0.8;
+                    glow(pt.add(r.scale(Math.cos(a) * 0.35)).add(u2.scale(Math.sin(a) * 0.35)), 0x8FF0FF, 0.12f, 0.9f, 4);
+                }
+                ring2(from, d, r, u2, 0.45 + 0.1 * Math.sin(age * 0.5), 18, 0xFFE38A);
+                burst(tip, n(10), 0xFFFFFF, 0.25f, 0.15);
+                if (age % 3 == 0) storm("lumino_laser_hit", tip);
+                for (int i = 0; i < n(3); i++) spark(tip.add(jitter(0.8)), 0xFFF6C8, 0.15f, 18, 0, 0.05, 0);
+            }
+            return age < 64;
+        }
+
+        void ring2(Vec3 c, Vec3 axis, Vec3 a, Vec3 b, double r, int pts, int rgb) {
+            for (int i = 0; i < pts; i++) {
+                double t = Math.PI * 2 * i / pts + age * 0.2;
+                glow(c.add(a.scale(Math.cos(t) * r)).add(b.scale(Math.sin(t) * r)), rgb, 0.12f, 0.9f, 3);
+            }
         }
 
         // ------------------------------------------------------------------ primitives

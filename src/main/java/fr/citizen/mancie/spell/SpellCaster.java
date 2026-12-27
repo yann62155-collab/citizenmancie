@@ -69,7 +69,8 @@ public final class SpellCaster {
             case TRAIT_DE_FEU -> 20;
             case LAME_DE_SANG -> 16;
             case DRAIN_DE_SANG, SOUFFLE_DRAGON_BLANC, SOUFFLE_DRAGON_NOIR -> 12;
-            case TIR_PLASMA, SALVE_PLASMA -> 32;
+            case TIR_PLASMA, SALVE_PLASMA, COMETE_DE_FEU -> 32;
+            case LUNE_DE_SANG, LASER_DIVIN -> 24;
             default -> 0;
         };
         Vec3 end = spell == Spell.PIQUE_NOCTURNE ? p.position().add(0, 0.15, 0)
@@ -363,6 +364,7 @@ public final class SpellCaster {
         }
         tickVisualAnimation(player);
         tickSalvo(player);
+        tickTasks(player);
     }
 
     private static void animateBeam(ServerPlayer p, Hit hit, ParticleOptions particle,
@@ -451,6 +453,9 @@ public final class SpellCaster {
             case TIR_PLASMA -> tirPlasma(p);
             case PIQUE_NOCTURNE -> piqueNocturne(p);
             case SALVE_PLASMA -> salvePlasma(p);
+            case LUNE_DE_SANG -> luneDeSang(p);
+            case COMETE_DE_FEU -> cometeDeFeu(p);
+            case LASER_DIVIN -> laserDivin(p);
         };
         } finally {
             power = 1f;
@@ -488,6 +493,7 @@ public final class SpellCaster {
 
     public static void clear(UUID id) {
         DIVE_START.remove(id);
+        TASKS.remove(id);
         SALVOS.remove(id);
         SALVO_POWER.remove(id);
         COOLDOWNS.remove(id);
@@ -840,6 +846,125 @@ public final class SpellCaster {
         lvl.sendParticles(PLASMA, at.x, at.y, at.z, 40, 0.8, 0.8, 0.8, 0.1);
         lvl.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y, at.z, 30, 0.5, 0.5, 0.5, 0.2);
         p.level().playSound(null, at.x, at.y, at.z, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 1.6f, 0.6f);
+    }
+
+    // ------------------------------------------------------------------ Sorts héréditaires
+
+    /** Action différée d'un sort (impact après une chute, rayon qui dure…), avec la puissance du lancer. */
+    private record Task(int due, float power, Spell spell, Runnable run) {}
+    private static final Map<UUID, java.util.List<Task>> TASKS = new HashMap<>();
+
+    private static void later(ServerPlayer p, Spell s, int delay, Runnable r) {
+        TASKS.computeIfAbsent(p.getUUID(), k -> new java.util.ArrayList<>())
+                .add(new Task(p.getServer().getTickCount() + delay, power, s, r));
+    }
+
+    private static void tickTasks(ServerPlayer p) {
+        java.util.List<Task> list = TASKS.get(p.getUUID());
+        if (list == null || list.isEmpty()) return;
+        int now = p.getServer().getTickCount();
+        java.util.List<Task> due = new java.util.ArrayList<>();
+        list.removeIf(t -> { if (t.due() <= now) { due.add(t); return true; } return false; });
+        if (list.isEmpty()) TASKS.remove(p.getUUID());
+        for (Task t : due) {
+            if (!p.isAlive()) continue;
+            float saved = power;
+            power = t.power();
+            TOUCHED.clear();
+            try {
+                t.run().run();
+            } finally {
+                power = saved;
+            }
+            SpellLevels.train(p, t.spell(), TOUCHED.size());
+            TOUCHED.clear();
+        }
+    }
+
+    private static Vec3 groundAt(ServerPlayer p, Vec3 at) {
+        BlockHitResult down = p.level().clip(new ClipContext(at.add(0, 1, 0), at.add(0, -12, 0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+        return down.getType() == HitResult.Type.MISS ? at : down.getLocation();
+    }
+
+    private static java.util.List<LivingEntity> near(ServerPlayer p, Vec3 at, double r) {
+        return p.level().getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(r),
+                e -> e != p && e.isAlive() && !e.isSpectator() && e.distanceToSqr(at) <= r * r);
+    }
+
+    private static boolean luneDeSang(ServerPlayer p) {
+        Vec3 at = groundAt(p, raycast(p, 24).end());
+        ServerLevel lvl = level(p);
+        lvl.sendParticles(BLOOD, at.x, at.y + 9, at.z, 60, 1.2, 1.2, 1.2, 0);
+        p.level().playSound(null, at.x, at.y, at.z, SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 2f, 0.5f);
+        later(p, Spell.LUNE_DE_SANG, 20, () -> {
+            float dealt = 0;
+            for (LivingEntity e : near(p, at, 5)) {
+                float dmg = e.distanceToSqr(at) <= 4 ? 10f : 5f;
+                damage(p, e, dmg);
+                dealt += dmg * power;
+                e.addEffect(eff(MobEffects.WITHER, 80, 0));
+            }
+            if (dealt > 0) p.heal(Math.min(8f, dealt * 0.25f));
+            lvl.sendParticles(BLOOD, at.x, at.y + 0.5, at.z, 120, 2.5, 0.6, 2.5, 0.1);
+            lvl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y + 0.5, at.z, 1, 0, 0, 0, 0);
+            p.level().playSound(null, at.x, at.y, at.z, SoundEvents.WITHER_BREAK_BLOCK, SoundSource.PLAYERS, 1.4f, 0.6f);
+        });
+        return true;
+    }
+
+    private static boolean cometeDeFeu(ServerPlayer p) {
+        Vec3 at = groundAt(p, raycast(p, 30).end());
+        ServerLevel lvl = level(p);
+        lvl.sendParticles(ParticleTypes.FLAME, at.x, at.y + 0.2, at.z, 40, 2.5, 0.05, 2.5, 0.01);
+        p.level().playSound(null, at.x, at.y + 20, at.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 2f, 0.5f);
+        later(p, Spell.COMETE_DE_FEU, 24, () -> {
+            for (LivingEntity e : near(p, at, 6)) {
+                damage(p, e, e.distanceToSqr(at) <= 4 ? 12f : 6f);
+                e.setRemainingFireTicks(Math.max(e.getRemainingFireTicks(), 120));
+                Vec3 away = e.position().subtract(at);
+                e.knockback(1.5, -away.x, -away.z);
+                e.hurtMarked = true;
+            }
+            lvl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y + 0.5, at.z, 1, 0, 0, 0, 0);
+            lvl.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.5, at.z, 40, 2, 0.5, 2, 0);
+            lvl.sendParticles(ParticleTypes.FLAME, at.x, at.y + 0.5, at.z, 150, 3, 0.5, 3, 0.15);
+            p.level().playSound(null, at.x, at.y, at.z, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.PLAYERS, 2f, 0.5f);
+            p.level().playSound(null, at.x, at.y, at.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 2f, 0.4f);
+        });
+        return true;
+    }
+
+    private static boolean laserDivin(ServerPlayer p) {
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.6f, 1.8f);
+        for (int i = 0; i < 12; i++) {
+            later(p, Spell.LASER_DIVIN, 2 + i * 5, () -> {
+                Vec3 eye = p.getEyePosition();
+                Vec3 end = eye.add(p.getLookAngle().scale(24));
+                BlockHitResult b = p.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+                if (b.getType() != HitResult.Type.MISS) end = b.getLocation();
+                AABB box = new AABB(eye, end).inflate(0.8);
+                Vec3 seg = end.subtract(eye);
+                double len2 = seg.lengthSqr();
+                for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, box,
+                        e -> e != p && e.isAlive() && !e.isSpectator())) {
+                    Vec3 c = e.getBoundingBox().getCenter();
+                    double t = len2 > 0 ? Math.max(0, Math.min(1, c.subtract(eye).dot(seg) / len2)) : 0;
+                    if (c.distanceToSqr(eye.add(seg.scale(t))) > 1.2 * 1.2) continue;
+                    damage(p, e, e.isInvertedHealAndHarm() ? 4f : 2f);
+                    e.invulnerableTime = 0;
+                }
+                Vec3 step = seg.normalize().scale(0.5);
+                Vec3 pos = eye.add(0, -0.2, 0);
+                for (double d = 0; d * d < len2; d += 0.5) {
+                    level(p).sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, 1, 0.02, 0.02, 0.02, 0);
+                    pos = pos.add(step);
+                }
+                level(p).sendParticles(ParticleTypes.GLOW, end.x, end.y, end.z, 6, 0.2, 0.2, 0.2, 0.05);
+                p.level().playSound(null, end.x, end.y, end.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.6f, 1.6f);
+            });
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------ Outils

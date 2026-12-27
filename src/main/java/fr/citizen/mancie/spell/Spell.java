@@ -40,6 +40,14 @@ public enum Spell {
     SALVE_PLASMA("salve_plasma", Mancie.FURIE_NOCTURNE, "Salve de plasma",
             "Trois tirs de plasma d'affilée sur la zone visée : 4 dégâts chacun à 3 blocs.", 600, 0, 60),
 
+    // --- Sorts héréditaires : sorts ultimes, donnés un par un par le staff (jamais par /mancie ecole)
+    LUNE_DE_SANG("lune_de_sang", Mancie.HEMATOMANCIE, "Lune de sang",
+            "Héréditaire. Coûte 2 cœurs : une lune de sang s'écrase sur la zone visée (24 blocs) : 10 dégâts au centre, 5 à 5 blocs, flétrissement, et tu récupères une part du sang versé.", 1800, 4, 70),
+    COMETE_DE_FEU("comete_de_feu", Mancie.PYROMANCIE, "Comète de feu",
+            "Héréditaire. Une comète tombe du ciel sur la zone visée (30 blocs) : 12 dégâts au centre, 6 à 6 blocs, brûlure 6 s et recul.", 1800, 0, 80),
+    LASER_DIVIN("laser_divin", Mancie.LUMINOMANCIE, "Laser divin",
+            "Héréditaire. Rayon de lumière sacrée pendant 3 s, qui suit ton regard (24 blocs) : 2 dégâts toutes les 0,25 s, double contre les morts-vivants.", 1800, 0, 75),
+
     // --- Mancie du Dragon Blanc (Primodiau Dragonnier) : pouvoirs du dragon de glace primordial
     SOUFFLE_DRAGON_BLANC("souffle_dragon_blanc", Mancie.DRAGON_BLANC, "Souffle du Dragon Blanc",
             "Cône de glace et de flammes bleues (12 blocs) : 6 dégâts, gel et brûlure.", 200, 0, 40),
@@ -81,6 +89,11 @@ public enum Spell {
     public int cooldownTicks() { return cooldownTicks; }
     public float healthCost() { return healthCost; }
     public int manaCost() { return manaCost; }
+
+    /** Sort héréditaire : ultime, donné uniquement à la main par le staff. */
+    public boolean hereditary() {
+        return this == LUNE_DE_SANG || this == COMETE_DE_FEU || this == LASER_DIVIN;
+    }
 
     public static Spell byId(String id) {
         if (id == null) return null;

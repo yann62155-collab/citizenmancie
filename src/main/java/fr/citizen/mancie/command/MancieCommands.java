@@ -127,6 +127,7 @@ public final class MancieCommands {
         MancieData data = target.getData(ModAttachments.DATA);
         int added = 0;
         for (Spell s : Spell.ofMancie(m)) {
+            if (s.hereditary()) continue; // les sorts héréditaires se donnent un par un
             if (!data.has(s)) {
                 data = data.with(s);
                 announce(target, s);

@@ -77,6 +77,15 @@ il garde les sorts dans son grimoire mais ne peut plus les lancer.
 | | `pique_nocturne` | Fonce invisible sur 10 blocs, frappe à l'arrivée : 6 dégâts, recul, ralentissement à 4 blocs | 20 s |
 | | `salve_plasma` | Trois tirs de plasma d'affilée : 4 dégâts chacun à 3 blocs | 30 s |
 
+### Sorts héréditaires
+Sorts ultimes, donnés **un par un** par le staff avec `/mancie donner` (jamais par `/mancie ecole`). Liseré doré dans la roulette.
+
+| Mancie | id | Effet | Coût | Recharge |
+|---|---|---|---|---|
+| ❤ Hématomancie | `lune_de_sang` | Lune de sang qui s'écrase sur la zone visée (24 blocs) : 10 dégâts au centre, 5 à 5 blocs, flétrissement, soin d'une part du sang versé | 70 mana + 2 cœurs | 90 s |
+| ✹ Pyromancie | `comete_de_feu` | Comète qui tombe du ciel (30 blocs) : 12 dégâts au centre, 6 à 6 blocs, brûlure 6 s, recul | 80 mana | 90 s |
+| ☀ Luminomancie | `laser_divin` | Rayon sacré 3 s qui suit le regard (24 blocs) : 2 dégâts / 0,25 s, double contre les morts-vivants | 75 mana | 90 s |
+
 La Furie Nocturne est une mancie offensive : **+25 % de puissance la nuit**. Coûts : 30, 45 et 60 mana.
 
 Aucun sort ne met le feu aux blocs (sécurité pour les villes en bois).
