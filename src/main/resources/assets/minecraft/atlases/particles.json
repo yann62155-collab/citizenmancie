@@ -1,0 +1,34 @@
+{
+  "sources": [
+    {
+      "type": "single",
+      "resource": "citizenmancie:particle/fx_glow",
+      "sprite": "citizenmancie:fx_glow"
+    },
+    {
+      "type": "single",
+      "resource": "citizenmancie:particle/fx_core",
+      "sprite": "citizenmancie:fx_core"
+    },
+    {
+      "type": "single",
+      "resource": "citizenmancie:particle/fx_star",
+      "sprite": "citizenmancie:fx_star"
+    },
+    {
+      "type": "single",
+      "resource": "citizenmancie:particle/fx_ring",
+      "sprite": "citizenmancie:fx_ring"
+    },
+    {
+      "type": "single",
+      "resource": "citizenmancie:particle/fx_smoke",
+      "sprite": "citizenmancie:fx_smoke"
+    },
+    {
+      "type": "single",
+      "resource": "citizenmancie:particle/fx_streak",
+      "sprite": "citizenmancie:fx_streak"
+    }
+  ]
+}

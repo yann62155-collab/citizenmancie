@@ -5,7 +5,7 @@
       "identifier": "citizenmancie:pyro_cast",
       "basic_render_parameters": {
         "material": "particles_add",
-        "texture": "minecraft:flame"
+        "texture": "citizenmancie:fx_glow"
       }
     },
     "components": {

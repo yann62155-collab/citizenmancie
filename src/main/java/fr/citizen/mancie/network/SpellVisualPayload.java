@@ -2,7 +2,6 @@ package fr.citizen.mancie.network;
 
 import fr.citizen.mancie.CitizenMancie;
 import fr.citizen.mancie.client.SpellFx;
-import fr.citizen.mancie.client.SpellGeometryRenderer;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -41,7 +40,6 @@ public record SpellVisualPayload(double x, double y, double z,
     }
 
     public static void handle(SpellVisualPayload p) {
-        SpellGeometryRenderer.add(p.x(), p.y(), p.z(), p.spellId());
         SpellFx.start(p);
     }
 }

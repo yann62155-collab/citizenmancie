@@ -4,7 +4,7 @@ license = "All Rights Reserved"
 
 [[mods]]
 modId = "citizenmancie"
-version = "1.6.0"
+version = "1.7.0"
 displayName = "Citizen Mancie"
 authors = "Ishawakiii"
 description = '''
@@ -27,15 +27,8 @@ ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.citizenmancie]]
-modId = "ars_nouveau"
-type = "optional"
-versionRange = "[5.14,)"
-ordering = "AFTER"
-side = "CLIENT"
-
-[[dependencies.citizenmancie]]
 modId = "particlestorm"
-type = "optional"
+type = "required"
 versionRange = "[1.6,)"
 ordering = "AFTER"
-side = "CLIENT"
+side = "BOTH"

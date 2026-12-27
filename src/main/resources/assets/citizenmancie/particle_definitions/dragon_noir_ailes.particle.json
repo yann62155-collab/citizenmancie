@@ -5,7 +5,7 @@
       "identifier": "citizenmancie:dragon_noir_ailes",
       "basic_render_parameters": {
         "material": "particles_add",
-        "texture": "minecraft:spark_7"
+        "texture": "citizenmancie:fx_star"
       }
     },
     "components": {

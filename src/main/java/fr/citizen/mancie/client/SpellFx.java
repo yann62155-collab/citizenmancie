@@ -1,13 +1,10 @@
 package fr.citizen.mancie.client;
 
 import fr.citizen.mancie.CitizenMancie;
-import fr.citizen.mancie.client.compat.ArsParticles;
 import fr.citizen.mancie.client.compat.StormEmitters;
 import fr.citizen.mancie.network.SpellVisualPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -17,7 +14,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -169,7 +165,7 @@ public final class SpellFx {
                 burst(head, n(10), 0xFFC040, 0.32f, 0.04);
                 burst(head, n(8), 0xFF3A00, 0.24f, 0.06);
                 double len = head.distanceTo(from);
-                for (double d = 0; d < len; d += 0.3) {
+                for (double d = 0; d < len; d += 0.55) {
                     Vec3 p = from.add(end.subtract(from).normalize().scale(d));
                     double a = d * 2.2 + age * 0.9;
                     glow(p.add(right.scale(Math.cos(a) * 0.22)).add(up.scale(Math.sin(a) * 0.22)), 0xFFAA22, 0.14f, 0.8f, 8);
@@ -371,18 +367,14 @@ public final class SpellFx {
             if (age == 0) storm(blanc ? "dragon_blanc_souffle" : "dragon_noir_souffle", mouth);
             if (age < 22) {
                 int[] cols = blanc ? new int[]{0x9FDBFF, 0xFFFFFF, 0x3A7BFF} : new int[]{0xFF2020, 0xFF7A00, 0x4A0000};
-                for (int i = 0; i < n(34); i++) {
+                for (int i = 0; i < n(8); i++) {
                     double speed = 0.6 + rnd.nextDouble() * 0.5;
                     Vec3 v = dir.add(rnd.nextGaussian() * 0.13, rnd.nextGaussian() * 0.13, rnd.nextGaussian() * 0.13)
                             .normalize().scale(speed);
                     glow(mouth, cols[i % 3], 0.3f + rnd.nextFloat() * 0.25f, 0.85f, 16, v.x, v.y, v.z);
                 }
-                for (int i = 0; i < n(8); i++) {
-                    Vec3 v = dir.add(rnd.nextGaussian() * 0.15, rnd.nextGaussian() * 0.15, rnd.nextGaussian() * 0.15).scale(0.7);
-                    level.addParticle(blanc ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME, true,
-                            mouth.x, mouth.y, mouth.z, v.x, v.y, v.z);
-                    if (blanc) level.addParticle(ParticleTypes.SNOWFLAKE, true, mouth.x, mouth.y, mouth.z, v.x, v.y, v.z);
-                }
+                jet(mouth, dir, 0.75, 0.16, blanc ? 0x8FD3FF : 0xFF3A10, 0.28f, 16, false);
+                jet(mouth, dir, 0.9, 0.12, blanc ? 0xFFFFFF : 0xFFB040, 0.16f, 14, true);
                 if (!blanc && age % 3 == 0) lightning(mouth, end, 0xFFE0E0, 0xFF2030);
                 if (blanc && age % 4 == 0) {
                     for (int i = 0; i < n(12); i++) spark(end.add(jitter(2.5)), 0xDFF4FF, 0.18f, 26, 0, -0.02, 0);
@@ -606,124 +598,244 @@ public final class SpellFx {
 
         boolean luneDeSang() {
             if (groundPos == null) groundPos = ground();
-            Vec3 g = groundPos;
-            int fall = 14, impact = 20;
-            if (age == 0) storm("hemato_moon", g.add(0, 9, 0));
-            if (age < impact) ring(g.add(0, 0.1, 0), 5, n(56), 0x8A0010, 0.22f, 0);
+            Vec3 g = groundPos.add(0, 0.08, 0);
+            int form = 16, fall = 20, impact = 26;
+            double R = 7.0;
+            // --- pentagramme géant qui se trace au sol
+            double prog = Math.min(1.0, age / (double) form);
+            if (age == 0) storm("hemato_moon", g.add(0, 10, 0));
+            if (age < impact + 18 && age % 2 == 0) {
+                ring(g, R * Math.min(1, prog * 1.4), n(110), 0xC00020, 0.3f, 0);
+                ring(g, (R - 0.5) * Math.min(1, prog * 1.4), n(90), 0x5A0010, 0.24f, 0);
+                ring(g, R * 0.38 * prog, n(40), 0xE0102C, 0.22f, 0);
+                Vec3[] st = new Vec3[5];
+                for (int k = 0; k < 5; k++) {
+                    double a = -Math.PI / 2 + k * Math.PI * 2 / 5 + age * 0.004;
+                    st[k] = g.add(Math.cos(a) * R, 0, Math.sin(a) * R);
+                }
+                for (int k = 0; k < 5; k++) {
+                    Vec3 a = st[k], b = st[(k + 2) % 5];
+                    for (double t = 0; t <= prog; t += 0.05) glow(a.lerp(b, t), 0xFF1A38, 0.24f, 0.95f, 3);
+                    if (prog >= 1) ring(st[k], 0.9, 24, 0xFF3048, 0.2f, 0.01);
+                }
+                for (int k = 0; k < n(6); k++) rise(g.add(rnd.nextGaussian() * R * 0.5, 0, rnd.nextGaussian() * R * 0.5), 0x8A0010, 0.2f, 0.05);
+            }
+            // --- la lune de sang se forme au-dessus, puis s'écrase
             if (age <= impact) {
-                double h = age < fall ? 9 : 9 - 9 * (age - fall) / (double) (impact - fall);
-                double r = 1.8 * Math.min(1, age / 8.0);
+                double h = age < fall ? 10 : 10 - 10 * (age - fall) / (double) (impact - fall);
+                double r = 2.6 * Math.min(1, age / 10.0);
                 Vec3 m = g.add(0, h, 0);
-                for (int i = 0; i < n(70); i++) {
+                for (int k = 0; k < n(60); k++) {
                     double a = rnd.nextDouble() * Math.PI * 2, d = Math.sqrt(rnd.nextDouble()) * r;
                     double x = Math.cos(a) * d, y = Math.sin(a) * d;
                     boolean shadow = (x + r * 0.45) * (x + r * 0.45) + (y - r * 0.2) * (y - r * 0.2) < r * r * 0.55;
-                    glow(m.add(right.scale(x)).add(0, y, 0), shadow ? 0x3A0008 : 0xE0102C, 0.35f, 0.9f, 3);
+                    glow(m.add(right.scale(x)).add(0, y, 0), shadow ? 0x2A0006 : 0xE0102C, 0.4f, 0.9f, 3);
                 }
-                glow(m, 0xFF3048, (float) (r * 1.2), 0.35f, 3);
-                for (int i = 0; i < n(4); i++) glow(m.add(jitter(r)), 0xB00018, 0.16f, 0.9f, 20, 0, -0.25, 0);
+                glow(m, 0xFF3048, (float) (r * 1.3), 0.4f, 3);
+                for (int k = 0; k < n(5); k++) glow(m.add(jitter(r)), 0xB00018, 0.18f, 0.9f, 22, 0, -0.3, 0);
             }
+            // --- impact : piques de sang qui jaillissent du pentagramme
             if (age == impact) {
                 storm("hemato_moon_impact", g);
-                sphereBurst(g.add(0, 0.5, 0), n(90), 0xD0102C, 0.35f, 0.45);
-                sphereBurst(g.add(0, 0.5, 0), n(40), 0x3A0008, 0.4f, 0.25);
-                vanilla(ParticleTypes.DAMAGE_INDICATOR, g.add(0, 1, 0), 12, 1.5);
+                vanilla(ParticleTypes.FLASH, g.add(0, 1, 0), 1, 0);
+                sphereBurst(g.add(0, 0.6, 0), n(140), 0xD0102C, 0.4f, 0.55);
+                vanilla(ParticleTypes.SONIC_BOOM, g.add(0, 1, 0), 1, 0);
             }
-            if (age >= impact && age <= impact + 12) {
-                double r = 5.0 * (age - impact) / 12.0;
-                ring(g.add(0, 0.2, 0), r, n(60), 0xE0102C, 0.32f, 0.04);
-                ring(g.add(0, 0.3, 0), r * 0.8, n(36), 0x3A0008, 0.3f, 0);
+            if (age >= impact && age < impact + 22) {
+                int local = age - impact;
+                double grow = Math.min(1.0, local / 4.0);
+                double fade = local > 14 ? 1 - (local - 14) / 8.0 : 1;
+                for (int k = 0; k < 15; k++) {
+                    double a, d;
+                    if (k < 5) { a = -Math.PI / 2 + k * Math.PI * 2 / 5; d = R; }
+                    else { a = (k * 2.399) % (Math.PI * 2); d = 1.5 + (k % 5) * 1.0; }
+                    Vec3 base = g.add(Math.cos(a) * d, 0, Math.sin(a) * d);
+                    double hgt = (k < 5 ? 4.2 : 2.4 + (k % 3) * 0.5) * grow;
+                    for (double y = 0; y < hgt; y += 0.25) {
+                        double taper = 1 - y / Math.max(0.1, hgt);
+                        glow(base.add(0, y, 0), y > hgt - 0.5 ? 0xFF4A60 : 0xA00018, (float) (0.16 + 0.5 * taper), (float) (0.95 * fade), 3);
+                        if (taper > 0.6) glow(base.add(0, y, 0), 0x3A0006, (float) (0.9 * taper), (float) (0.35 * fade), 3);
+                    }
+                }
+                double r = R * Math.min(1, local / 10.0);
+                if (local <= 10) ring(g.add(0, 0.2, 0), r, n(100), 0xFF2040, 0.34f, 0.05);
             }
-            if (age > impact + 2 && age < impact + 18) {
+            if (age > impact + 3 && age < impact + 22) {
                 Vec3 to = chest();
-                for (int s2 = 0; s2 < n(6); s2++) {
+                for (int k = 0; k < n(5); k++) {
                     double t = rnd.nextDouble();
-                    Vec3 pt = g.add(0, 1, 0).lerp(to, t).add(0, Math.sin(t * Math.PI) * 2, 0);
+                    Vec3 pt = g.add(0, 1, 0).lerp(to, t).add(0, Math.sin(t * Math.PI) * 2.5, 0);
                     Vec3 v = to.subtract(pt).normalize().scale(0.3);
-                    glow(pt, 0xFF2040, 0.2f, 0.9f, 10, v.x, v.y, v.z);
+                    glow(pt, 0xFF2040, 0.22f, 0.9f, 10, v.x, v.y, v.z);
                 }
             }
-            return age < impact + 20;
+            return age < impact + 24;
         }
 
         boolean cometeDeFeu() {
             if (groundPos == null) groundPos = ground();
             Vec3 g = groundPos;
+            Vec3 c = caster();
             int impact = 24;
-            Vec3 sky = g.add(right.scale(-7)).add(0, 26, 0).subtract(dir.scale(4));
+            // --- le feu entoure le lanceur pendant l'incantation
+            if (age == 0) storm("pyro_aura", c);
+            if (age < impact + 6) {
+                double grow = Math.min(1.0, age / 6.0);
+                ring(c.add(0, 0.1, 0), 2.2 * grow, n(64), 0xFF5A00, 0.32f, 0.04);
+                ring(c.add(0, 0.12, 0), 1.6 * grow, n(40), 0xFFC040, 0.24f, 0.06);
+                for (int k = 0; k < 10; k++) {
+                    double a = Math.PI * 2 * k / 10 + age * 0.22;
+                    for (double y = 0; y < 2.6 * grow; y += 0.35) {
+                        double rr = 2.2 - y * 0.25;
+                        double aa = a + y * 0.9;
+                        glow(c.add(Math.cos(aa) * rr, y, Math.sin(aa) * rr), y < 1 ? 0xFF4A00 : 0xFFB040,
+                                (float) (0.34 - y * 0.08), 0.9f, 3);
+                    }
+                }
+                vanilla(ParticleTypes.FLAME, c.add(0, 0.2, 0), 1, 2.0);
+                if (age % 3 == 0) brush("fx_embers", c, 0xFF8A20, 0.24f, 0.95f, 22, 0, 0.12, 0, 2.2, 1.5f, 1.2f, 0);
+            }
+            // --- cercle d'alerte et comète
+            Vec3 sky = g.add(right.scale(-8)).add(0, 28, 0).subtract(dir.scale(4));
             if (age == 0) storm("pyro_comet_trail", sky);
             if (age < impact) {
                 double warn = 1 + 5 * age / (double) impact;
-                ring(g.add(0, 0.1, 0), warn, n(48), 0xFF5A00, 0.24f, 0);
-                ring(g.add(0, 0.12, 0), 6, n(40), 0x7A1A00, 0.18f, 0);
+                ring(g.add(0, 0.1, 0), warn, n(56), 0xFF5A00, 0.26f, 0);
+                ring(g.add(0, 0.12, 0), 6, n(50), 0x7A1A00, 0.2f, 0);
                 double t = age / (double) impact;
                 t = t * t;
                 Vec3 head = sky.lerp(g, t);
                 Vec3 back = sky.subtract(g).normalize();
-                glow(head, 0xFFF4C0, 1.1f, 1f, 3);
-                glow(head, 0xFF8A1A, 2.0f, 0.7f, 4);
-                glow(head, 0xFF2A00, 3.0f, 0.35f, 5);
-                for (int i = 0; i < n(30); i++) {
-                    double d = rnd.nextDouble() * 6;
+                glow(head, 0xFFF4C0, 1.3f, 1f, 3);
+                glow(head, 0xFF8A1A, 2.4f, 0.7f, 4);
+                glow(head, 0xFF2A00, 3.4f, 0.35f, 5);
+                for (int k = 0; k < n(26); k++) {
+                    double d = rnd.nextDouble() * 7;
                     Vec3 pt = head.add(back.scale(d)).add(jitter(0.5 + d * 0.15));
-                    glow(pt, i % 3 == 0 ? 0xFFE070 : i % 3 == 1 ? 0xFF6A00 : 0xFF2400, (float) (0.5 - d * 0.06), 0.85f, 10);
+                    glow(pt, k % 3 == 0 ? 0xFFE070 : k % 3 == 1 ? 0xFF6A00 : 0xFF2400, (float) (0.55 - d * 0.06), 0.85f, 10);
                 }
-                vanilla(ParticleTypes.LARGE_SMOKE, head.add(back.scale(2)), 4, 0.4);
-                vanilla(ParticleTypes.LAVA, head, 2, 0.3);
+                vanilla(ParticleTypes.LARGE_SMOKE, head.add(back.scale(2)), 1, 0.4);
             }
             if (age == impact) {
                 storm("pyro_comet_impact", g);
-                vanilla(ParticleTypes.FLASH, g.add(0, 1, 0), 3, 0.5);
-                sphereBurst(g.add(0, 0.5, 0), n(120), 0xFF7A1A, 0.4f, 0.6);
-                sphereBurst(g.add(0, 0.5, 0), n(60), 0xFFE070, 0.3f, 0.35);
-                for (int i = 0; i < n(30); i++) {
-                    Vec3 v = new Vec3(rnd.nextGaussian() * 0.25, 0.5 + rnd.nextDouble() * 0.5, rnd.nextGaussian() * 0.25);
-                    glow(g.add(0, 0.3, 0), 0xFF4A00, 0.3f, 0.9f, 30, v.x, v.y, v.z);
-                }
+                vanilla(ParticleTypes.FLASH, g.add(0, 1, 0), 1, 0.5);
+                vanilla(ParticleTypes.SONIC_BOOM, g.add(0, 1, 0), 1, 0);
+                sphereBurst(g.add(0, 0.5, 0), n(140), 0xFF7A1A, 0.45f, 0.65);
+                brush("fx_burst_big", g.add(0, 0.3, 0), 0xFFE070, 0.35f, 0.95f, 30, 0, 0.6, 0, 0.3, -1.2f, 1.2f, 0);
             }
             if (age >= impact && age <= impact + 14) {
                 double r = 6.5 * (age - impact) / 14.0;
-                ring(g.add(0, 0.2, 0), r, n(70), 0xFF6A00, 0.36f, 0.05);
-                ring(g.add(0, 0.25, 0), r * 0.85, n(40), 0xFFD060, 0.26f, 0);
+                ring(g.add(0, 0.2, 0), r, n(90), 0xFF6A00, 0.38f, 0.05);
+                ring(g.add(0, 0.25, 0), r * 0.85, n(50), 0xFFD060, 0.28f, 0);
             }
-            if (age > impact && age < impact + 30) {
-                for (int i = 0; i < n(5); i++) rise(g.add(rnd.nextGaussian() * 2.5, 0.2, rnd.nextGaussian() * 2.5), 0xFF4A00, 0.2f, 0.08);
+            if (age > impact && age < impact + 30 && age % 2 == 0) {
+                brush("fx_embers", g, 0xFF5A00, 0.24f, 0.95f, 24, 0, 0.1, 0, 4.5, 1.2f, 1.2f, 0);
             }
             return age < impact + 32;
         }
 
+        /** Cathédrale de lumière qui se matérialise autour du lanceur. */
+        void cathedrale(Vec3 c, Vec3 fwd, Vec3 side, double m, float fade) {
+            int gold = 0xFFE38A, white = 0xFFFFFF, sky = 0x9FF0FF;
+            double H = 6.5 * m;
+            // dallage runique
+            ring(c.add(0, 0.08, 0), 3.4 * Math.min(1, m * 1.5), n(70), gold, 0.24f, 0);
+            ring(c.add(0, 0.1, 0), 2.6 * Math.min(1, m * 1.5), n(50), sky, 0.18f, 0);
+            // six piliers
+            double[] along = {-2.4, 0, 2.4};
+            for (double z : along) {
+                for (int sgn = -1; sgn <= 1; sgn += 2) {
+                    Vec3 base = c.add(side.scale(sgn * 2.8)).add(fwd.scale(z));
+                    for (double y = 0; y < H; y += 0.3) {
+                        glow(base.add(0, y, 0), y > H - 0.6 ? white : gold, 0.32f, 0.95f * fade, 3);
+                        if (((int) (y / 0.3)) % 3 == 0) glow(base.add(0, y, 0), sky, 0.7f, 0.25f * fade, 3);
+                    }
+                }
+                // arc entre les deux piliers
+                if (m > 0.6) {
+                    double am = (m - 0.6) / 0.4;
+                    Vec3 mid = c.add(fwd.scale(z)).add(0, H, 0);
+                    for (int k = 0; k <= 20; k++) {
+                        double a = Math.PI * k / 20;
+                        if (k / 20.0 > am) break;
+                        glow(mid.add(side.scale(Math.cos(a) * 2.8)).add(0, Math.sin(a) * 2.0, 0), gold, 0.3f, 0.95f * fade, 3);
+                    }
+                }
+            }
+            // rosace derrière le lanceur
+            if (m > 0.4) {
+                double rm = (m - 0.4) / 0.6;
+                Vec3 rose = c.subtract(fwd.scale(3.2)).add(0, 4.6, 0);
+                for (int k = 0; k < 28; k++) {
+                    double a = Math.PI * 2 * k / 28 + age * 0.05;
+                    glow(rose.add(side.scale(Math.cos(a) * 1.6 * rm)).add(0, Math.sin(a) * 1.6 * rm, 0), sky, 0.28f, 0.95f * fade, 3);
+                }
+                for (int k = 0; k < 8; k++) {
+                    double a = Math.PI * 2 * k / 8 - age * 0.05;
+                    for (double d = 0.3; d < 1.5 * rm; d += 0.35)
+                        glow(rose.add(side.scale(Math.cos(a) * d)).add(0, Math.sin(a) * d, 0), gold, 0.24f, 0.95f * fade, 3);
+                }
+                glow(rose, white, (float) (1.1 * rm), 0.85f * fade, 3);
+                glow(rose, sky, (float) (2.2 * rm), 0.3f * fade, 3);
+            }
+            // flèche et lumière qui tombe
+            if (m >= 1) {
+                Vec3 top = c.add(0, H + 2.2, 0);
+                for (double y = 0; y < 2.4; y += 0.25) glow(c.add(0, H + y, 0), white, (float) (0.36 - y * 0.1), 0.95f * fade, 3);
+                glow(top, white, 0.5f, 0.9f * fade, 3);
+                for (int k = 0; k < n(3); k++) spark(c.add(side.scale((rnd.nextDouble() - 0.5) * 5)).add(fwd.scale((rnd.nextDouble() - 0.5) * 5)).add(0, H, 0),
+                        0xFFF6C8, 0.16f, 30, 0, -0.08, 0);
+            }
+        }
+
         boolean laserDivin() {
             Entity e = level.getEntity(casterId);
-            if (e == null) return age < 64;
-            Vec3 eye = e.getEyePosition();
-            Vec3 look = e.getLookAngle();
-            Vec3 tip = eye.add(look.scale(24));
-            var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, tip,
-                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e));
-            if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) tip = hit.getLocation();
-            Vec3 from = eye.add(look.scale(0.7)).add(0, -0.25, 0);
-            if (age == 0) storm("lumino_laser_charge", from);
-            if (age < 62) {
-                double len = from.distanceTo(tip);
-                Vec3 d = tip.subtract(from).normalize();
-                Vec3 r = d.cross(new Vec3(0, 1, 0));
-                if (r.lengthSqr() < 1.0E-4) r = new Vec3(1, 0, 0);
-                r = r.normalize();
-                Vec3 u2 = r.cross(d).normalize();
-                float pulse = 1f + 0.25f * (float) Math.sin(age * 0.9);
-                for (double k = 0; k < len; k += 0.35) {
-                    Vec3 pt = from.add(d.scale(k));
-                    glow(pt, 0xFFFFFF, 0.18f * pulse, 1f, 2);
-                    glow(pt, 0xFFE38A, 0.45f * pulse, 0.5f, 2);
-                    double a = k * 1.6 - age * 0.8;
-                    glow(pt.add(r.scale(Math.cos(a) * 0.35)).add(u2.scale(Math.sin(a) * 0.35)), 0x8FF0FF, 0.12f, 0.9f, 4);
-                }
-                ring2(from, d, r, u2, 0.45 + 0.1 * Math.sin(age * 0.5), 18, 0xFFE38A);
-                burst(tip, n(10), 0xFFFFFF, 0.25f, 0.15);
+            if (e == null) return age < 80;
+            Vec3 c = e.position();
+            Vec3 fwd = new Vec3(dir.x, 0, dir.z);
+            if (fwd.lengthSqr() < 1.0E-4) fwd = new Vec3(1, 0, 0);
+            fwd = fwd.normalize();
+            Vec3 side = fwd.cross(new Vec3(0, 1, 0)).normalize();
+            int start = 16, stop = start + 62;
+            double m = Math.min(1.0, age / (double) start);
+            float fade = age > stop - 6 ? Math.max(0f, (stop + 4 - age) / 10f) : 1f;
+            if (age == 0) storm("lumino_laser_charge", c.add(0, 2, 0));
+            if (age % 2 == 0 && age < stop + 4) cathedrale(c, fwd, side, m, fade);
+            if (age >= start && age < stop) {
+                Vec3 eye = e.getEyePosition();
+                Vec3 look = e.getLookAngle();
+                Vec3 tip = eye.add(look.scale(24));
+                var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, tip,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e));
+                if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) tip = hit.getLocation();
+                Vec3 from = eye.add(look.scale(0.7)).add(0, -0.25, 0);
+                Vec3 rose = c.subtract(fwd.scale(3.2)).add(0, 4.6, 0);
+                beam(from, tip, 1f);
+                if (age % 2 == 0) beam(rose, tip, 0.6f);
+                burst(tip, n(10), 0xFFFFFF, 0.3f, 0.15);
                 if (age % 3 == 0) storm("lumino_laser_hit", tip);
-                for (int i = 0; i < n(3); i++) spark(tip.add(jitter(0.8)), 0xFFF6C8, 0.15f, 18, 0, 0.05, 0);
+                for (int k = 0; k < n(3); k++) spark(tip.add(jitter(0.8)), 0xFFF6C8, 0.15f, 18, 0, 0.05, 0);
+                if (age == start) vanilla(ParticleTypes.FLASH, from, 1, 0);
             }
-            return age < 64;
+            return age < stop + 6;
+        }
+
+        void beam(Vec3 from, Vec3 tip, float scale) {
+            double len = from.distanceTo(tip);
+            Vec3 d = tip.subtract(from).normalize();
+            Vec3 r = d.cross(new Vec3(0, 1, 0));
+            if (r.lengthSqr() < 1.0E-4) r = new Vec3(1, 0, 0);
+            r = r.normalize();
+            Vec3 u2 = r.cross(d).normalize();
+            float pulse = (1f + 0.25f * (float) Math.sin(age * 0.9)) * scale;
+            for (double k = 0; k < len; k += 0.5) {
+                Vec3 pt = from.add(d.scale(k));
+                glow(pt, 0xFFFFFF, 0.2f * pulse, 1f, 2);
+                glow(pt, 0xFFE38A, 0.5f * pulse, 0.5f, 2);
+                double a = k * 1.6 - age * 0.8;
+                if (scale >= 1) glow(pt.add(r.scale(Math.cos(a) * 0.35)).add(u2.scale(Math.sin(a) * 0.35)), 0x8FF0FF, 0.13f, 0.9f, 4);
+            }
+            if (scale >= 1) ring2(from, d, r, u2, 0.45 + 0.1 * Math.sin(age * 0.5), 18, 0xFFE38A);
         }
 
         void ring2(Vec3 c, Vec3 axis, Vec3 a, Vec3 b, double r, int pts, int rgb) {
@@ -733,10 +845,28 @@ public final class SpellFx {
             }
         }
 
-        // ------------------------------------------------------------------ primitives
+        // ------------------------------------------------------------------ primitives (tout passe par ParticleStorm)
 
         void storm(String name, Vec3 pos) {
             StormEmitters.spawn(name, pos);
+        }
+
+        /** Variables Molang communes à tous les pinceaux. */
+        static String vars(int rgb, float size, float alpha, int lifeTicks, double vx, double vy, double vz,
+                           double radius, float gravity, float drag, double spread) {
+            double sp = Math.sqrt(vx * vx + vy * vy + vz * vz);
+            double dx = sp > 1.0E-6 ? vx / sp : 0, dy = sp > 1.0E-6 ? vy / sp : 1, dz = sp > 1.0E-6 ? vz / sp : 0;
+            return String.format(java.util.Locale.ROOT,
+                    "variable.cr=%.3f;variable.cg=%.3f;variable.cb=%.3f;variable.al=%.3f;variable.sz=%.3f;variable.lf=%.3f;"
+                            + "variable.sp=%.3f;variable.dx=%.3f;variable.dy=%.3f;variable.dz=%.3f;variable.r=%.3f;"
+                            + "variable.gy=%.3f;variable.dr=%.3f;variable.spr=%.3f;",
+                    ((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, alpha, size,
+                    Math.max(1, lifeTicks) / 20f, sp * 20, dx, dy, dz, radius, gravity, drag, spread);
+        }
+
+        void brush(String name, Vec3 p, int rgb, float size, float alpha, int life, double vx, double vy, double vz,
+                   double radius, float gravity, float drag, double spread) {
+            StormEmitters.spawn(name, p, vars(rgb, size, alpha, life, vx, vy, vz, radius, gravity, drag, spread));
         }
 
         void glow(Vec3 p, int rgb, float size, float alpha, int life) {
@@ -744,68 +874,79 @@ public final class SpellFx {
         }
 
         void glow(Vec3 p, int rgb, float size, float alpha, int life, double vx, double vy, double vz) {
-            ParticleOptions o = ArsParticles.glow(rgb, size, alpha, life, false);
-            if (o == null) o = dust(rgb, size * 5f);
-            level.addParticle(o, true, p.x, p.y, p.z, vx, vy, vz);
+            brush(size >= 0.5f ? "fx_core" : "fx_glow", p, rgb, size * 0.7f, alpha, life, vx, vy, vz, 0, 0, 1.2f, 0);
         }
 
         void spark(Vec3 p, int rgb, float scale, int life, double vx, double vy, double vz) {
-            ParticleOptions o = ArsParticles.sparkle(rgb, scale, life);
-            if (o == null) o = dust(rgb, 0.6f);
-            level.addParticle(o, true, p.x, p.y, p.z, vx, vy, vz);
+            brush("fx_star", p, rgb, scale * 1.6f, 1f, life, vx, vy, vz, 0, 0, 0.6f, 0);
         }
 
-        static ParticleOptions dust(int rgb, float size) {
-            float s = Math.max(0.4f, Math.min(2.5f, size));
-            return new DustParticleOptions(new Vector3f(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f), s);
-        }
-
-        void vanilla(ParticleOptions type, Vec3 c, int count, double spread) {
-            for (int i = 0; i < count; i++) {
-                level.addParticle(type, true, c.x + rnd.nextGaussian() * spread, c.y + rnd.nextGaussian() * spread * 0.5,
-                        c.z + rnd.nextGaussian() * spread, rnd.nextGaussian() * 0.02, 0.03, rnd.nextGaussian() * 0.02);
+        /** Remplace les anciennes particules Minecraft par des pinceaux ParticleStorm équivalents. */
+        void vanilla(Object type, Vec3 c, int count, double spread) {
+            if (count <= 0) return;
+            double r = Math.max(0.2, spread);
+            if (type == ParticleTypes.FLASH) brush("fx_flash", c, 0xFFFFFF, 2.2f, 1f, 5, 0, 0, 0, 0, 0, 0, 0);
+            else if (type == ParticleTypes.SONIC_BOOM) {
+                brush("fx_shock", c, 0xFFFFFF, 3.5f, 0.9f, 10, 0, 0, 0, 0, 0, 0, 0);
+                brush("fx_ring_big", c, 0xDDEEFF, 0.25f, 0.9f, 12, 0, 0, 0, 0.4, 0, 3f, 0);
             }
+            else if (type == ParticleTypes.FLAME || type == ParticleTypes.SMALL_FLAME || type == ParticleTypes.LAVA)
+                brush("fx_embers", c, 0xFF7A1A, 0.22f, 0.95f, 16, 0, 0.08, 0, r, 1.2f, 1.5f, 0);
+            else if (type == ParticleTypes.SOUL_FIRE_FLAME)
+                brush("fx_embers", c, 0x5AB8FF, 0.22f, 0.95f, 16, 0, 0.08, 0, r, 1.2f, 1.5f, 0);
+            else if (type == ParticleTypes.SNOWFLAKE)
+                brush("fx_snow", c, 0xE6F6FF, 0.18f, 0.95f, 30, 0, 0.02, 0, r, -0.6f, 2f, 0);
+            else if (type == ParticleTypes.ELECTRIC_SPARK)
+                brush("fx_sparks", c, 0xFFFFFF, 0.16f, 1f, 8, 0, 0.25, 0, 0.1, 0, 3f, 0);
+            else if (type == ParticleTypes.CLOUD || type == ParticleTypes.LARGE_SMOKE)
+                brush("fx_smoke", c, 0x8A8494, 0.6f, 0.8f, 30, 0, 0.03, 0, r, 0.3f, 1.5f, 0);
+            else if (type == ParticleTypes.DAMAGE_INDICATOR || type == ParticleTypes.CRIMSON_SPORE)
+                brush("fx_embers", c, 0xC0102A, 0.2f, 0.95f, 18, 0, 0.05, 0, r, 0.4f, 1.5f, 0);
+            else if (type == ParticleTypes.HEART)
+                brush("fx_star", c.add(0, 0.3, 0), 0xFF7090, 0.35f, 1f, 16, 0, 0.04, 0, 0, 0, 0.5f, 0);
+            else if (type == ParticleTypes.SWEEP_ATTACK)
+                brush("fx_shock", c, 0xFFFFFF, 1.6f, 0.9f, 6, 0, 0, 0, 0, 0, 0, 0);
+            else if (type == ParticleTypes.REVERSE_PORTAL)
+                brush("fx_vortex", c, 0x9A5CFF, 0.18f, 0.95f, 14, 0, 0.1, 0, r * 1.5, 0, 1f, 0);
+            else brush("fx_burst_small", c, 0xFFFFFF, 0.15f, 0.9f, 10, 0, 0.1, 0, 0.1, 0, 2f, 0);
         }
 
         Vec3 jitter(double r) {
             return new Vec3(rnd.nextGaussian() * r * 0.5, rnd.nextGaussian() * r * 0.5, rnd.nextGaussian() * r * 0.5);
         }
 
+        /** Petite gerbe autour d'un point (projectiles). */
         void burst(Vec3 c, int count, int rgb, float size, double speed) {
-            for (int i = 0; i < count; i++) {
-                Vec3 v = new Vec3(rnd.nextGaussian(), rnd.nextGaussian(), rnd.nextGaussian()).normalize().scale(speed * rnd.nextDouble());
-                glow(c, rgb, size, 0.9f, 10, v.x, v.y, v.z);
-            }
+            brush(count > 20 ? "fx_burst" : "fx_burst_small", c, rgb, size * 0.8f, 0.95f, 10, 0, speed, 0, 0.05, 0, 2f, 0);
         }
 
+        /** Explosion sphérique. */
         void sphereBurst(Vec3 c, int count, int rgb, float size, double speed) {
-            for (int i = 0; i < count; i++) {
-                Vec3 v = new Vec3(rnd.nextGaussian(), rnd.nextGaussian(), rnd.nextGaussian()).normalize().scale(speed);
-                glow(c, rgb, size, 0.9f, 18, v.x, v.y, v.z);
-            }
+            brush(count > 60 ? "fx_burst_big" : "fx_burst", c, rgb, size * 0.85f, 0.95f, 18, 0, speed, 0, 0.1, 0, 1.6f, 0);
+            brush("fx_sparks", c, 0xFFFFFF, size * 0.6f, 1f, 12, 0, speed * 1.4, 0, 0.1, -0.5f, 1.2f, 0);
         }
 
         void rise(Vec3 p, int rgb, float size, double speed) {
             glow(p, rgb, size, 0.85f, 20, rnd.nextGaussian() * 0.01, speed, rnd.nextGaussian() * 0.01);
         }
 
+        /** Anneau horizontal (un seul émetteur). */
         void ring(Vec3 c, double r, int points, int rgb, float size, double upSpeed) {
             if (r <= 0.05) return;
-            for (int i = 0; i < points; i++) {
-                double a = Math.PI * 2 * i / points;
-                glow(c.add(Math.cos(a) * r, 0, Math.sin(a) * r), rgb, size, 0.9f, 6, 0, upSpeed, 0);
-            }
+            brush(r > 6 || points > 80 ? "fx_ring_big" : "fx_ring", c, rgb, size * 0.75f, 0.95f, 6,
+                    0, Math.max(0.001, upSpeed), 0, r, (float) (upSpeed * 20), 2f, 0);
         }
 
+        /** Coquille sphérique (un seul émetteur). */
         void fibSphere(Vec3 c, double r, int points, int rgb, float size) {
             if (r <= 0.05) return;
-            double golden = Math.PI * (3 - Math.sqrt(5));
-            for (int i = 0; i < points; i++) {
-                double y = 1 - (i / (double) (points - 1)) * 2;
-                double rad = Math.sqrt(1 - y * y);
-                double t = golden * i;
-                glow(c.add(Math.cos(t) * rad * r, y * r, Math.sin(t) * rad * r), rgb, size, 0.9f, 5);
-            }
+            brush("fx_shell", c, rgb, size * 0.75f, 0.95f, 5, 0, 0.001, 0, r, 0, 0, 0);
+        }
+
+        /** Jet en cône (souffles, rayons de particules). */
+        void jet(Vec3 from, Vec3 dirV, double speed, double spread, int rgb, float size, int life, boolean sparks) {
+            brush(sparks ? "fx_jet_sparks" : "fx_jet", from, rgb, size, 0.9f, life,
+                    dirV.x * speed, dirV.y * speed, dirV.z * speed, 0, 0, 1.2f, spread);
         }
 
         void lightning(Vec3 a, Vec3 b, int core, int halo) {
@@ -815,14 +956,14 @@ public final class SpellFx {
                 Vec3 next = a.lerp(b, i / (double) segs);
                 if (i < segs) next = next.add(jitter(0.9));
                 double len = prev.distanceTo(next);
-                for (double d = 0; d < len; d += 0.2) {
+                for (double d = 0; d < len; d += 0.45) {
                     Vec3 p = prev.lerp(next, d / len);
-                    glow(p, core, 0.12f, 1f, 3);
-                    glow(p, halo, 0.3f, 0.5f, 4);
+                    brush("fx_core", p, core, 0.12f, 1f, 3, 0, 0, 0, 0, 0, 0, 0);
+                    brush("fx_glow", p, halo, 0.35f, 0.5f, 4, 0, 0, 0, 0, 0, 0, 0);
                 }
                 prev = next;
             }
-            vanilla(ParticleTypes.ELECTRIC_SPARK, b, 6, 0.4);
+            brush("fx_sparks", b, core, 0.14f, 1f, 8, 0, 0.3, 0, 0.1, 0, 2f, 0);
         }
     }
 }

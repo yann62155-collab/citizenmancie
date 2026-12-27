@@ -68,6 +68,6 @@ public final class SpellLevels {
                         + (level >= MAX_LEVEL ? " (maximum)" : "") + " : +" + bonusPercent(level) + " % de puissance")
                 .withColor(s.mancie().rgb()));
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.9f, 1.6f);
-        p.serverLevel().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1, p.getZ(), 30, 0.4, 0.8, 0.4, 0.3);
+        Fallback.send(p.serverLevel(), ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1, p.getZ(), 30, 0.4, 0.8, 0.4, 0.3);
     }
 }

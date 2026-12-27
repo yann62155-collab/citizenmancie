@@ -9,12 +9,12 @@ Mod NeoForge **21.1.215** / Minecraft **1.21.1** / Java 21 pour le serveur RP Ci
 - `/sort <id>` : lancer un sort sans la roulette (joueurs console / Bedrock).
 - On ne peut **jamais** apprendre un sort seul : seul le staff l'enseigne.
 
-## Effets visuels renforcés (optionnel)
-Si **Ars Nouveau** et/ou **ParticleStorm** sont installés, chaque sort a un effet dédié bien plus spectaculaire :
-- Ars Nouveau : halos et étincelles lumineuses colorées (traînées, spirales, cercles, anneaux d'onde de choc, ailes).
-- ParticleStorm : émetteurs dédiés pour chaque sort (`assets/citizenmancie/particle_definitions`).
+## Effets visuels
+Tous les effets des sorts sont dessinés avec **ParticleStorm** (obligatoire, serveur et joueurs), avec les textures
+du mod (halo, cœur, étoile, anneau, fumée) : aucune particule Minecraft chez les joueurs PC.
+- Émetteurs réglables dans `assets/citizenmancie/particle_definitions/fx_*.json` (couleur, taille, vitesse… par variables Molang).
+- Les joueurs sans le mod (console) reçoivent des particules de secours.
 - L'intensité augmente avec le niveau du sort.
-Sans ces mods, les effets Minecraft classiques sont utilisés. Les deux mods doivent être sur le serveur et chez les joueurs.
 
 ## Niveaux des sorts
 - Chaque sort a un niveau, de 1 à 10. **Chaque niveau ajoute 10 % de puissance** : dégâts, soins et durée des effets
@@ -82,9 +82,9 @@ Sorts ultimes, donnés **un par un** par le staff avec `/mancie donner` (jamais 
 
 | Mancie | id | Effet | Coût | Recharge |
 |---|---|---|---|---|
-| ❤ Hématomancie | `lune_de_sang` | Lune de sang qui s'écrase sur la zone visée (24 blocs) : 10 dégâts au centre, 5 à 5 blocs, flétrissement, soin d'une part du sang versé | 70 mana + 2 cœurs | 90 s |
-| ✹ Pyromancie | `comete_de_feu` | Comète qui tombe du ciel (30 blocs) : 12 dégâts au centre, 6 à 6 blocs, brûlure 6 s, recul | 80 mana | 90 s |
-| ☀ Luminomancie | `laser_divin` | Rayon sacré 3 s qui suit le regard (24 blocs) : 2 dégâts / 0,25 s, double contre les morts-vivants | 75 mana | 90 s |
+| ❤ Hématomancie | `lune_de_sang` | Pentagramme géant, lune de sang qui s'écrase et piques de sang (24 blocs) : 10 dégâts au centre, 5 à 7 blocs, flétrissement, soin d'une part du sang versé | 70 mana + 2 cœurs | 90 s |
+| ✹ Pyromancie | `comete_de_feu` | Le feu entoure le lanceur, puis une comète tombe du ciel (30 blocs) : 12 dégâts au centre, 6 à 6 blocs, brûlure 6 s, recul | 80 mana | 90 s |
+| ☀ Luminomancie | `laser_divin` | Une cathédrale de lumière se matérialise, puis rayon sacré 3 s qui suit le regard (24 blocs) : 2 dégâts / 0,25 s, double contre les morts-vivants | 75 mana | 90 s |
 
 La Furie Nocturne est une mancie offensive : **+25 % de puissance la nuit**. Coûts : 30, 45 et 60 mana.
 

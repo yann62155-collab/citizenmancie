@@ -5,7 +5,7 @@
       "identifier": "citizenmancie:dragon_blanc_impact",
       "basic_render_parameters": {
         "material": "particles_add",
-        "texture": "minecraft:glitter_7"
+        "texture": "citizenmancie:fx_star"
       }
     },
     "components": {
