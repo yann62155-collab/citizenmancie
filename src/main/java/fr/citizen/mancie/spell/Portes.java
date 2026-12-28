@@ -442,7 +442,7 @@ public final class Portes {
 
       q.serverLevel().playSound(null, q.getX(), q.getY(), q.getZ(), SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 0.5F, 1.2F);
       envoyer(q, dest);
-      DERNIER_PASSAGE.put(q.getUUID(), q.server.getTickCount());
+      DERNIER_PASSAGE.put(q.getUUID(), (long)q.server.getTickCount());
       dest.playSound(null, q.getX(), q.getY(), q.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.5F, 0.6F);
    }
 
