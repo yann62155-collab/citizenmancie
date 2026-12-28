@@ -4,13 +4,16 @@ license = "All Rights Reserved"
 
 [[mods]]
 modId = "citizenmancie"
-version = "1.7.0"
+version = "1.21.0"
 displayName = "Citizen Mancie"
 authors = "Ishawakiii"
 description = '''
 Mancie pour le serveur RP Citizen : Pyromancie, Luminomancie, Hématomancie.
 Roulette des sorts sur la touche G. Seul le staff peut enseigner un sort.
 '''
+
+[[mixins]]
+config = "citizenmancie.mixins.json"
 
 [[dependencies.citizenmancie]]
 modId = "neoforge"
@@ -27,8 +30,15 @@ ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.citizenmancie]]
+modId = "ars_nouveau"
+type = "optional"
+versionRange = "[5.14,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.citizenmancie]]
 modId = "particlestorm"
-type = "required"
+type = "optional"
 versionRange = "[1.6,)"
 ordering = "AFTER"
-side = "BOTH"
+side = "CLIENT"

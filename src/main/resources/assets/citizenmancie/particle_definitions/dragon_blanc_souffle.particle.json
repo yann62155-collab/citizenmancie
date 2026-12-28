@@ -5,7 +5,7 @@
       "identifier": "citizenmancie:dragon_blanc_souffle",
       "basic_render_parameters": {
         "material": "particles_add",
-        "texture": "citizenmancie:fx_glow"
+        "texture": "minecraft:soul_fire_flame"
       }
     },
     "components": {

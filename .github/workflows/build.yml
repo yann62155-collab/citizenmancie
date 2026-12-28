@@ -20,6 +20,22 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Epic Fight (compilation seulement)
+        run: |
+          mkdir -p libs
+          API="https://api.modrinth.com/v2"
+          FILTRE='loaders=%5B%22neoforge%22%5D&game_versions=%5B%221.21.1%22%5D'
+          SLUG=epic-fight
+          if ! curl -sf "$API/project/$SLUG" > /dev/null; then
+            SLUG=$(curl -s "$API/search?query=epic%20fight&limit=1" | jq -r '.hits[0].slug')
+          fi
+          VERSIONS=$(curl -s "$API/project/$SLUG/version?$FILTRE")
+          URL=$(echo "$VERSIONS" | jq -r '[.[] | select(.version_number | contains("21.13.5"))][0].files[0].url // empty')
+          if [ -z "$URL" ]; then URL=$(echo "$VERSIONS" | jq -r '.[0].files[0].url'); fi
+          echo "Epic Fight : $URL"
+          curl -sfL "$URL" -o libs/epicfight.jar
+          ls -la libs
+
       - name: Gradle
         uses: gradle/actions/setup-gradle@v4
         with:

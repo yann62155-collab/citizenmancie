@@ -1,0 +1,56 @@
+package __PAQUET__;
+
+import static fr.citizen.mancie.spell.Magie.*;
+
+import fr.citizen.mancie.spell.Mancie;
+import fr.citizen.mancie.spell.Sort;
+import fr.citizen.mancie.spell.Spell;
+import fr.citizen.mancie.spell.SpellTiming;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+
+/** À décrire. Exemple fourni : un projectile qui blesse et ralentit la cible visée. */
+@Sort(
+   actif = true,
+   id = "__ID__",
+   mancie = Mancie.__MANCIE__,
+   ordre = __ORDRE__,
+   nom = "__NOM__",
+   description = "Projectile (16 blocs) : {5} dégâts et ralentissement {3} s.",
+   recharge = 8,
+   mana = 15
+)
+public final class __CLASSE__ extends Spell {
+   private static final double PORTEE = 16.0;
+
+   /** Ticks de vol du projectile (20 ticks font une seconde). L'animation s'en sert aussi : les dégâts tombent avec l'image. */
+   public static int vol(double distance) {
+      return SpellTiming.vol(distance, 2.0, 8);
+   }
+
+   /** Rendre faux annule le sort : il ne coûte alors ni mana ni recharge. */
+   @Override
+   protected boolean lancer(ServerPlayer p) {
+      Hit vise = raycast(p, PORTEE);
+      LivingEntity cible = vise.target();
+      if (cible == null) {
+         bar(p, Component.literal("Aucune cible.").withColor(0x888888));
+         return false;
+      }
+
+      strike(p, cible, vol(vise.end().distanceTo(hand(p))), () -> {
+         damage(p, cible, 5.0F);
+         cible.addEffect(eff(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+      });
+      sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0F);
+      return true;
+   }
+
+   @Override
+   protected double portee() {
+      return PORTEE;
+   }
+}

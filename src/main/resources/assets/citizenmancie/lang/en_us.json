@@ -1,4 +1,14 @@
 {
   "key.categories.citizenmancie": "Citizen Mancie",
-  "key.citizenmancie.roulette": "Spell wheel (hold)"
+  "key.citizenmancie.roulette": "Spell wheel (hold)",
+  "key.citizenmancie.raccourci.1": "Spell shortcut 1",
+  "key.citizenmancie.raccourci.2": "Spell shortcut 2",
+  "key.citizenmancie.raccourci.3": "Spell shortcut 3",
+  "key.citizenmancie.raccourci.4": "Spell shortcut 4",
+  "key.citizenmancie.raccourci.5": "Spell shortcut 5",
+  "key.citizenmancie.raccourci.6": "Spell shortcut 6",
+  "key.citizenmancie.raccourci.7": "Spell shortcut 7",
+  "key.citizenmancie.raccourci.8": "Spell shortcut 8",
+  "key.citizenmancie.raccourci.9": "Spell shortcut 9",
+  "key.citizenmancie.raccourci.10": "Spell shortcut 10"
 }

@@ -5,7 +5,7 @@
       "identifier": "citizenmancie:dragon_noir_rugissement",
       "basic_render_parameters": {
         "material": "particles_add",
-        "texture": "citizenmancie:fx_star"
+        "texture": "minecraft:spark_7"
       }
     },
     "components": {

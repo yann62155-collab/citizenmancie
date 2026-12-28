@@ -1,0 +1,53 @@
+package __PAQUET__;
+
+import fr.citizen.mancie.client.fx.Animation;
+import fr.citizen.mancie.client.fx.Fx;
+import fr.citizen.mancie.client.fx.Pinceau;
+import fr.citizen.mancie.network.SpellVisualPayload;
+import net.minecraft.world.phys.Vec3;
+
+/** Animation du sort, chez le joueur. Exemple fourni : une boule lumineuse, une traînée, puis un éclat. */
+@Animation("__ID__")
+public final class __CLASSE__Fx extends Fx {
+   /** Couleurs en 0xRRVVBB : la teinte du sort, puis son cœur clair. */
+   private static final int TEINTE = 0x40C8FF;
+   private static final int CLAIR = 0xE8FAFF;
+   private static final int DUREE = 30;
+   private int vol = 4;
+
+   public __CLASSE__Fx(SpellVisualPayload p) {
+      super(p);
+   }
+
+   /** Vingt fois par seconde : crée les particules. Rendre faux termine l'animation. */
+   @Override
+   public boolean tick() {
+      Vec3 main = this.hand();
+      if (this.age == 0) {
+         this.vol = __CLASSE__.vol(this.end.distanceTo(main));
+      }
+
+      if (this.age <= this.vol) {
+         this.glow(this.tete(this.age, main, this.vol), TEINTE, 0.25, 0.9, 10);
+      }
+
+      if (this.age == this.vol) {
+         this.gerbe(this.end, this.n(20), TEINTE, 0.25, 0.12, 14);
+      }
+
+      return this.age < DUREE;
+   }
+
+   /** À chaque image : trace les formes lumineuses. t est l'âge de l'animation, en ticks. */
+   @Override
+   public void dessiner(Pinceau p, double t) {
+      if (t < this.vol) {
+         Vec3 boule = this.tete(t, this.hand(), this.vol);
+         p.disque(boule, 0.35, TEINTE, 0.8);
+         p.disque(boule, 0.15, CLAIR, 1.0);
+      }
+
+      p.arc(this.sol(), 1.2, 0.08, TEINTE, 0.8 * enveloppe(t, 2.0, 10.0, 20.0));
+      this.onde(p, this.end, t - this.vol, 10.0, 1.6, 0.2, TEINTE, 0.9);
+   }
+}

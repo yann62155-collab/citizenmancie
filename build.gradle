@@ -33,6 +33,11 @@ neoForge {
     }
 }
 
+dependencies {
+    // Epic Fight : uniquement pour compiler le lien avec ses animations (récupéré par GitHub Actions dans libs/)
+    compileOnly files('libs/epicfight.jar')
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 21

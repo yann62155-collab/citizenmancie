@@ -5,7 +5,7 @@
       "identifier": "citizenmancie:fury_shadow",
       "basic_render_parameters": {
         "material": "particles_blend",
-        "texture": "citizenmancie:fx_glow"
+        "texture": "minecraft:generic_7"
       }
     },
     "components": {

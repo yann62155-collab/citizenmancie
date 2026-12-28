@@ -1,0 +1,68 @@
+CITIZEN MANCIE - sources (NeoForge 21.1.215, Minecraft 1.21.1)
+
+Un dossier par sort, rangé par mancie :
+
+  src/main/java/fr/citizen/mancie/sorts/
+     pyromancie/
+        trait_de_feu/
+           TraitDeFeu.java      la fiche (nom, mana, recharge...) et ce que fait le sort
+           TraitDeFeuFx.java    ses particules et son animation
+        embrasement/ ...
+     luminomancie/ ...
+     commun/                    ce que plusieurs sorts partagent (dragons, plasma)
+
+Le mod trouve les sorts tout seul : il n'y a aucune liste à tenir à jour.
+
+
+COUPER UN SORT
+  Dans sa fiche, en haut du fichier : actif = false. Les joueurs le gardent avec son niveau.
+
+CHANGER LE NOM, LE MANA, LA RECHARGE, LE TEXTE
+  Tout est dans la fiche. Dans la description, {5} grandit avec le niveau du sort.
+  Le texte et l'effet sont séparés : si tu changes les dégâts dans lancer(), change aussi la description.
+
+AJOUTER UN SORT
+  1. Double-clique sur nouveau-sort.bat, donne son nom et sa mancie.
+     Un dossier est créé avec un sort d'exemple qui marche déjà.
+  2. Modifie les deux fichiers.
+  3. Double-clique sur compiler.bat.
+
+SUPPRIMER UN SORT
+  Supprime son dossier, puis lance compiler.bat. Ne supprime pas « commun ».
+  Pour le retirer un moment seulement, préfère actif = false.
+
+INSTALLER
+  Le jar est créé dans build/libs. Remplace-le dans le dossier mods du serveur ET des joueurs.
+  Le numéro de version est dans src/main/resources/META-INF/neoforge.mods.toml.
+
+
+OUTILS POUR ÉCRIRE UN SORT (spell/Magie.java)
+  raycast(p, 16)              ce que vise le joueur
+  around(p, 5)                les créatures autour de lui
+  damage(p, cible, 5)         blesse ; suit le niveau du sort
+  eff(effet, ticks, force)    effet de potion ; la durée suit le niveau
+  push(cible, 1.2, point)     repousse
+  strike(p, cible, 6, ...)    frappe dans 6 ticks (20 ticks = 1 seconde)
+  later(p, 20, ...)           fait quelque chose plus tard
+  sound, boom, bar, lightning son, gros son, message, éclair
+  show(p, this, "nom", a, b)  joue une autre animation
+
+  Un sort qui dure, sauve de la mort ou réagit aux coups : voir spell/Spell.java.
+  Un sort qui reste visible autour du joueur : copier hematomancie/pacte_de_sang.
+
+OUTILS POUR ÉCRIRE UNE ANIMATION (client/fx/)
+  Fx.java        particules : glow, gerbe, aspire, crete, un
+  Pinceau.java   formes : disque, arc, ligne, mur, cristal
+  Cercles.java   cercle au sol de chaque mancie
+  Scene.java     base des très grands sorts (terrain, reliefs)
+
+CE QUI RESTE EN DEHORS DES DOSSIERS
+  spell/WingKind.java et client/WingStyle.java    vitesse et allure des ailes
+  spell/Mancie.java                               les six mancies
+  outils/apercu-particules/                       page d'aperçu : ses dessins sont faits à part,
+                                                  un nouveau sort n'y apparaît pas tout seul
+
+
+classpath.txt liste les fichiers de Minecraft et des mods nécessaires pour compiler,
+avec leur emplacement sur le PC d'origine : à adapter sur un autre PC.
+Ce code vient d'une décompilation de la 1.5.0, puis a été modifié.

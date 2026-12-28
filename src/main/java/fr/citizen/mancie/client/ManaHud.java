@@ -4,40 +4,38 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
-/** Barre de mana en bas à gauche de l'écran, visible seulement pour les manciens. */
 public final class ManaHud {
-    private static final int W = 90;
-    private static final int H = 7;
+   private static final int W = 90;
+   private static final int H = 7;
+   private static float shown = -1.0F;
 
-    private static float shown = -1;
+   private ManaHud() {
+   }
 
-    private ManaHud() {}
+   public static void render(GuiGraphics g, DeltaTracker delta) {
+      Minecraft mc = Minecraft.getInstance();
+      if (mc.player != null && !mc.options.hideGui && !mc.player.isSpectator()) {
+         float max = ClientSpellData.maxMana();
+         if (!(max <= 0.0F) && !ClientSpellData.spells().isEmpty()) {
+            float mana = Math.min(ClientSpellData.mana(), max);
+            if (shown < 0.0F) {
+               shown = mana;
+            }
 
-    public static void render(GuiGraphics g, DeltaTracker delta) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui || mc.player.isSpectator()) return;
-        float max = ClientSpellData.maxMana();
-        if (max <= 0 || ClientSpellData.spells().isEmpty()) return;
-        float mana = Math.min(ClientSpellData.mana(), max);
+            shown = shown + (mana - shown) * 0.2F;
+            int x = 8;
+            int y = g.guiHeight() - 22;
+            g.fill(x - 2, y - 2, x + 90 + 2, y + 7 + 2, -3562420);
+            g.fill(x - 1, y - 1, x + 90 + 1, y + 7 + 1, -15462644);
+            int fill = (int)(90.0F * (shown / max));
+            if (fill > 0) {
+               g.fillGradient(x, y, x + fill, y + 7, -9456385, -14790728);
+               g.fill(x, y, x + fill, y + 1, 1728053247);
+            }
 
-        // animation douce de la barre
-        if (shown < 0) shown = mana;
-        shown += (mana - shown) * 0.2f;
-
-        int x = 8;
-        int y = g.guiHeight() - 22;
-
-        // cadre or ancien + fond sombre
-        g.fill(x - 2, y - 2, x + W + 2, y + H + 2, 0xFFC9A44C);
-        g.fill(x - 1, y - 1, x + W + 1, y + H + 1, 0xFF140F0C);
-
-        int fill = (int) (W * (shown / max));
-        if (fill > 0) {
-            g.fillGradient(x, y, x + fill, y + H, 0xFF6FB4FF, 0xFF1E4FB8);
-            g.fill(x, y, x + fill, y + 1, 0x66FFFFFF); // reflet
-        }
-
-        String txt = "✦ " + (int) mana + " / " + (int) max;
-        g.drawString(mc.font, txt, x, y - 11, 0xFFA8C8FF, true);
-    }
+            String txt = "✦ " + (int)mana + " / " + (int)max;
+            g.drawString(mc.font, txt, x, y - 11, -5715713, true);
+         }
+      }
+   }
 }

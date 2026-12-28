@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aperçu des sorts de Citizen Mancie</title>
+<style>
+:root{--fond:#14171b;--panneau:#1b1f25;--trait:#2d333c;--texte:#e6e8eb;--doux:#9aa3af;--acc:#c9a44c;--sort:#c9a44c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--fond);color:var(--texte);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+body{display:grid;grid-template-columns:248px minmax(0,1fr);height:100vh;overflow:hidden}
+nav{background:var(--panneau);border-right:1px solid var(--trait);overflow-y:auto;padding:16px 10px}
+nav h1{font-size:16px;margin:0 8px 12px;font-weight:600}
+nav h2{font-size:13px;font-weight:600;margin:14px 8px 4px;color:var(--c)}
+nav button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--texte);padding:6px 10px;border-radius:6px;font:inherit;cursor:pointer}
+nav button:hover{background:#252a32}
+nav button[aria-current=true]{background:color-mix(in srgb,var(--c) 24%,transparent);font-weight:600}
+main{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0}
+header{padding:12px 18px;border-bottom:1px solid var(--trait);display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header h2{margin:0;font-size:19px;color:var(--sort)}
+header p{margin:2px 0 0;color:var(--doux);max-width:70ch}
+#vue{position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+#info{position:absolute;left:14px;bottom:12px;color:#fff;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums;pointer-events:none;font-size:13px;white-space:pre-line}
+#note{position:absolute;right:14px;top:12px;max-width:310px;background:#14171be6;border:1px solid var(--trait);border-radius:8px;padding:10px 12px;font-size:13px}
+#note[hidden]{display:none}
+.bascule{display:inline-flex;border:1px solid var(--trait);border-radius:8px;overflow:hidden;flex:none}
+.bascule button{border:0;background:var(--panneau);color:var(--doux);padding:8px 14px;font:inherit;cursor:pointer}
+.bascule button[aria-pressed=true]{background:var(--acc);color:#17130a;font-weight:600}
+footer{border-top:1px solid var(--trait);background:var(--panneau);padding:10px 18px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+footer>div{display:flex;gap:8px;align-items:center}
+footer .b{border:1px solid var(--trait);background:#252a32;color:var(--texte);border-radius:7px;padding:6px 12px;font:inherit;cursor:pointer;min-width:74px}
+footer .b:hover{background:#303640}
+label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+select{background:#252a32;color:var(--texte);border:1px solid var(--trait);border-radius:7px;padding:5px 8px;font:inherit}
+input{accent-color:var(--acc)}
+input[type=range]{width:96px}
+output{min-width:1.6em;font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}nav{display:flex;gap:4px;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--trait)}nav h1,nav h2{display:none}nav button{width:auto;white-space:nowrap}#note{left:14px;max-width:none}}
+</style>
+</head>
+<body>
+<nav id="liste" aria-label="Sorts"><h1>Sorts de mancie</h1></nav>
+<main>
+  <header>
+    <div><h2 id="nom"></h2><p id="desc"></p></div>
+    <div class="bascule" role="group" aria-label="Version affichée">
+      <button id="m-jeu" aria-pressed="false">Avant la 1.8</button><button id="m-prevu" aria-pressed="false">Prévu au départ</button><button id="m-mieux" aria-pressed="true">En jeu</button>
+    </div>
+  </header>
+  <div id="vue"><canvas id="c"></canvas><div id="info"></div>
+    <div id="note" hidden></div>
+  </div>
+  <footer>
+    <div><button class="b" id="jouer">Pause</button><button class="b" id="rejouer">Rejouer</button><button class="b" id="pas" title="Avance d'un tick (1/20 s)">+1 tick</button></div>
+    <div><label for="vit">Vitesse</label><select id="vit"><option value="1">Normale</option><option value=".5">1/2</option><option value=".25">1/4</option><option value=".1">1/10</option></select><label><input type="checkbox" id="boucle" checked>En boucle</label></div>
+    <div><label for="niv">Niveau</label><input type="range" id="niv" min="1" max="10" value="1"><output id="nivo">1</output></div>
+    <div id="dd"><label for="dist">Cible à</label><input type="range" id="dist" min="3" max="12" value="8"><output id="disto">8</output>blocs</div>
+    <div id="couches"></div>
+    <div><label><input type="checkbox" id="jour">De jour</label></div>
+  </footer>
+</main>
+<script>
+/*DONNEES*/
+/*SORTS*/
+</script>
+<script>
+'use strict';
+const $ = i => document.getElementById(i), cv = $('c');
+const gl = cv.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+if (!gl) { $('info').textContent = "Ce navigateur ne sait pas afficher la 3D (WebGL2)."; throw new Error('WebGL2 absent'); }
+
+// ---- rendu
+function prog(v, f) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
+    const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float;\n' + s); gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o);
+  }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return n => n ? gl.getUniformLocation(p, n) : p;
+}
+const pPart = prog(`layout(location=0) in vec4 a;layout(location=1) in vec4 u;layout(location=2) in vec4 col;layout(location=3) in float roll;
+uniform mat4 M;uniform vec3 R,U;out vec2 t;out vec4 c;
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;float s=sin(roll),k=cos(roll);vec2 o=vec2(q.x*k-q.y*s,q.x*s+q.y*k)*a.w;
+gl_Position=M*vec4(a.xyz+R*o.x+U*o.y,1.);t=vec2(mix(u.x,u.z,q.x*.5+.5),mix(u.w,u.y,q.y*.5+.5));c=col;}`,
+`in vec2 t;in vec4 c;uniform sampler2D T;out vec4 o;void main(){o=texture(T,t)*c;if(o.a<.1)discard;}`);
+const pForme = prog(`layout(location=0) in vec3 a;layout(location=1) in vec4 col;uniform mat4 M;out vec4 c;out vec3 w;void main(){gl_Position=M*vec4(a,1.);c=col;w=a;}`,
+`in vec4 c;in vec3 w;uniform float sol;uniform vec3 ciel,ici;out vec4 o;void main(){o=c;if(sol>.5){vec2 g=floor(w.xz);float d=mod(g.x+g.y,2.);vec2 G=floor(w.xz/8.);o.rgb*=(.92+.08*d)*(.93+.07*mod(G.x+G.y,2.));o.rgb=mix(o.rgb,ciel,smoothstep(16.+ici.y,44.+ici.y*3.,length(w.xz-ici.xz-vec2(0.,4.))));}}`);
+const MAXP = 60000, STR = 13, inst = new Float32Array(MAXP * STR), vaoP = gl.createVertexArray(), bufP = gl.createBuffer();
+gl.bindVertexArray(vaoP); gl.bindBuffer(gl.ARRAY_BUFFER, bufP); gl.bufferData(gl.ARRAY_BUFFER, inst.byteLength, gl.DYNAMIC_DRAW);
+const bindInst = first => [[4, 0], [4, 4], [4, 8], [1, 12]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STR * 4, (first * STR + o) * 4); gl.vertexAttribDivisor(i, 1); });
+const vaoF = gl.createVertexArray(), bufF = gl.createBuffer();
+gl.bindVertexArray(vaoF); gl.bindBuffer(gl.ARRAY_BUFFER, bufF);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+const tex = gl.createTexture(), img = new Image();
+img.onload = () => { gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); choisir(DATA.sorts[0].id); requestAnimationFrame(boucle); };
+img.src = DATA.atlas;
+
+const cam = { yaw: 0, pitch: 0.3, dist: 12, at: [0, 1.5, 0], suit: false };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function matrice(eye, at, asp) {
+  const f = norm(sub(at, eye)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f), n = 0.05, z = 400, t = 1 / Math.tan(0.5 * 60 * Math.PI / 180);
+  const v = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, eye), -dot(u, eye), dot(f, eye), 1], p = [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (z + n) / (n - z), -1, 0, 0, 2 * z * n / (n - z), 0], m = new Float32Array(16);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) m[j * 4 + i] += p[k * 4 + i] * v[j * 4 + k];
+  return { m, r, u };
+}
+function boite(o, x, y, z, w, h, d, c, a = 1) {
+  const X = [x - w / 2, x + w / 2], Y = [y, y + h], Z = [z - d / 2, z + d / 2];
+  const F = [[[0,1,0],[1,1,0],[1,1,1],[0,1,1],1],[[0,0,0],[1,0,0],[1,0,1],[0,0,1],.5],[[0,0,0],[1,0,0],[1,1,0],[0,1,0],.8],[[0,0,1],[1,0,1],[1,1,1],[0,1,1],.8],[[0,0,0],[0,0,1],[0,1,1],[0,1,0],.62],[[1,0,0],[1,0,1],[1,1,1],[1,1,0],.62]];
+  for (const f of F) for (const i of [0, 1, 2, 0, 2, 3]) o.push(X[f[i][0]], Y[f[i][1]], Z[f[i][2]], c[0] * f[4], c[1] * f[4], c[2] * f[4], a);
+}
+function perso(o, p, peau, haut, bas, a, bras) {
+  const [x, y, z] = p, b = (dx, dy, dz, w, h, d, c) => boite(o, x + dx, y + dy, z + dz, w, h, d, c, a);
+  b(-.12, 0, 0, .23, .7, .23, bas); b(.12, 0, 0, .23, .7, .23, bas); b(0, .7, 0, .47, .7, .24, haut); b(0, 1.4, 0, .47, .47, .47, peau);
+  if (bras) { b(-.35, 1.13, -.24, .22, .22, .7, peau); b(.35, 1.13, -.24, .22, .22, .7, peau); } else { b(.35, .7, 0, .22, .7, .22, peau); b(-.35, 1.13, .24, .22, .22, .7, peau); }
+}
+function dessiner(pt) {
+  const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth * d | 0, h = cv.clientHeight * d | 0;
+  if (!w || !h) return;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const jour = $('jour').checked, voile = W.voile || 0, ciel = (jour ? [.55, .72, .95] : [.045, .06, .095]).map((c, i) => c + ((W.voileC || [0, 0, 0])[i] - c) * voile * .92), lum = (jour ? 1 : .34) * (1 - (W.nuit || 0) * voile);
+  const pos = mix(W.caster.old, W.caster.pos, pt), at = cam.suit ? add(cam.at, pos) : [...cam.at];
+  const z = cam.dist * Math.max(1, 1.25 / (w / h));
+  const eye = [at[0] + Math.cos(cam.yaw) * Math.cos(cam.pitch) * z, Math.max(.15, at[1] + Math.sin(cam.pitch) * z), at[2] + Math.sin(cam.yaw) * Math.cos(cam.pitch) * z];
+  if (W.secousse) { const k = W.secousse, q = (W.tick + pt) * 2.3; at[0] += Math.sin(q * 1.7) * k; at[1] += Math.sin(q * 2.3 + 1) * k; }
+  const { m, r, u } = matrice(eye, at, w / h);
+  gl.viewport(0, 0, w, h); gl.clearColor(...ciel, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  // décor
+  const o = [], s = [.36 * lum, .52 * lum, .27 * lum, 1], q = 200, L = c => c.map(x => x * (jour ? 1 : .6));
+  for (const [x, y] of [[-q, -q], [q, -q], [q, q], [-q, -q], [q, q], [-q, q]]) o.push(x + Math.round(pos[0]), 0, y + Math.round(pos[2]), ...s);
+  const nSol = 6;
+  if (!W.caster.hidden) perso(o, pos, L([.85, .66, .52]), L([.32, .36, .48]), L([.2, .22, .3]), 1, false);
+  if (W.caster.couche || W.caster.coucheO) for (let i = nSol * 7; i < o.length; i += 7) { const v = add(pos, allonge([o[i] - pos[0], o[i + 1] - pos[1], o[i + 2] - pos[2]], pt)); o[i] = v[0]; o[i + 1] = v[1]; o[i + 2] = v[2]; }
+  if (W.target) perso(o, W.target, L([.36, .55, .32]), L([.2, .5, .52]), L([.26, .24, .5]), 1, true);
+  for (const e of W.foule) e.ami ? perso(o, e.p, L([.85, .66, .52]), L([.7, .62, .4]), L([.4, .34, .22]), 1, false) : perso(o, e.p, L([.36, .55, .32]), L([.2, .5, .52]), L([.26, .24, .5]), 1, true);
+  gl.useProgram(pForme()); gl.uniformMatrix4fv(pForme('M'), false, m); gl.uniform3fv(pForme('ciel'), ciel); gl.uniform3fv(pForme('ici'), pos);
+  gl.bindVertexArray(vaoF); gl.bindBuffer(gl.ARRAY_BUFFER, bufF); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.STREAM_DRAW);
+  gl.uniform1f(pForme('sol'), 1); gl.drawArrays(gl.TRIANGLES, 0, nSol); gl.uniform1f(pForme('sol'), 0); gl.drawArrays(gl.TRIANGLES, nSol, o.length / 7 - nSol);
+  // particules
+  const lots = [[], [], []];
+  for (const p of W.parts) if (W.layers[p.layer] && p.age + pt < p.life + 1) lots[p.mode].push(p);
+  let n = 0; const deb = [];
+  for (const lot of lots) {
+    deb.push(n);
+    for (const p of lot) {
+      const a = alphaOf(p, pt), sz = sizeOf(p, pt); if (a <= 0 || sz <= 0 || n >= MAXP) continue;
+      const uv = DATA.uv[p.frame];
+      inst.set([p.ox + (p.x - p.ox) * pt, p.oy + (p.y - p.oy) * pt, p.oz + (p.z - p.oz) * pt, sz, uv[0], uv[1], uv[2], uv[3], p.r, p.g, p.b, a, p.oroll + (p.roll - p.oroll) * pt], n++ * STR);
+    }
+  }
+  deb.push(n);
+  gl.useProgram(pPart()); gl.uniformMatrix4fv(pPart('M'), false, m); gl.uniform3fv(pPart('R'), r); gl.uniform3fv(pPart('U'), u);
+  gl.bindVertexArray(vaoP); gl.bindBuffer(gl.ARRAY_BUFFER, bufP); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n * STR);
+  for (let i = 0; i < 3; i++) {
+    const k = deb[i + 1] - deb[i]; if (!k) continue;
+    if (i) { gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, i === ADD ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); }
+    bindInst(deb[i]); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, k);
+  }
+  // rubans lumineux
+  const ru = [], pl = [];
+  if (W.layers.traces) for (const g of W.geo) if (g.fx && g.fx.age >= 0) g.fx.rubans(pinceau(ru, pl, eye), pt);
+  for (const [q, mode] of [[pl, gl.ONE_MINUS_SRC_ALPHA], [ru, gl.ONE]]) if (q.length) {
+    gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, mode);
+    gl.useProgram(pForme()); gl.bindVertexArray(vaoF); gl.bindBuffer(gl.ARRAY_BUFFER, bufF); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(q), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, q.length / 7);
+  }
+  // tracés et éclairs
+  const l = [];
+  if (W.layers.traces) for (const g of W.geo) if (!g.fx) geoLines(g, W.tick, l);
+  if (W.layers.serveur) for (const b of W.bolts) for (let i = 1; i < b.pts.length; i++) for (const e of [0, .04, -.04]) { const a = b.pts[i - 1], c = b.pts[i]; l.push(a[0] + e, a[1], a[2] + e, .75, .8, 1, .9, c[0] + e, c[1], c[2] + e, .75, .8, 1, .9); }
+  if (l.length) {
+    gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(pForme()); gl.bindVertexArray(vaoF); gl.bindBuffer(gl.ARRAY_BUFFER, bufF); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(l), gl.STREAM_DRAW); gl.drawArrays(gl.LINES, 0, l.length / 7);
+  }
+  const vol = W.fx.find(f => f.plan);
+  $('info').textContent = `${(W.tick / 20).toFixed(2).replace('.', ',')} s  ·  ${n} particules` + (vol ? `\n${vol.nom}  ·  ${Math.max(0, pos[1]).toFixed(0)} blocs de haut  ·  ${vol.vite.toFixed(0)} blocs/s` : '');
+}
+
+// ---- déroulé
+let courant = null, marche = true, acc = 0, der = 0, fin = 0;
+function boucle(t) {
+  const dt = Math.min(.1, (t - der) / 1000 || 0); der = t;
+  if (marche) {
+    acc += dt * 20 * +$('vit').value;
+    while (acc >= 1) { acc--; worldTick(); if (!alive() || W.tick > (W.mode === 'mieux' || /^(ailes|eclipse)_de_sang/.test(courant.id) || courant.heritage ? 420 : 140)) { if (++fin > 8 && $('boucle').checked) lancer(); } }
+  }
+  dessiner(Math.min(1, acc)); requestAnimationFrame(boucle);
+}
+function lancer() { cast(courant.id, +$('dist').value); acc = 0; fin = 0; }
+function pause(v) { marche = v; $('jouer').textContent = v ? 'Pause' : 'Lecture'; }
+function choisir(id) {
+  courant = DATA.sorts.find(s => s.id === id); const m = DATA.mancies.find(x => x.cle === courant.mancie), vise = !!PORTEE[id];
+  document.documentElement.style.setProperty('--sort', `color-mix(in srgb, ${m.coul} 72%, white)`);
+  $('nom').textContent = `${m.sym} ${courant.nom}`;
+  decrire();
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.id === id));
+  $('dd').style.display = vise ? '' : 'none';
+  cadrer(); noter(); lancer();
+}
+// Valeurs du niveau, comme Spell.description : {x} grandit avec la puissance, {/x} diminue.
+function decrire() {
+  const f = 1 + 0.1 * (W.level - 1), n = v => String(Math.round(v * 10) / 10).replace('.', ',');
+  $('desc').textContent = `${courant.desc.replace(/\{(\/?)([\d.]+)\}/g, (_, d, v) => n(d ? v / f : v * f))} ${courant.mana} mana, recharge ${n(courant.cd)} s.`;
+}
+function cadrer() {
+  const id = courant.id, D = +$('dist').value; Object.assign(cam, { yaw: .35, pitch: .3, dist: 10, at: [0, 1.6, 0], suit: false });
+  if (PORTEE[id]) Object.assign(cam, { at: [0, 1.4, D / 2], dist: D * .75 + 4, pitch: .22 });
+  else if (id === 'pique_nocturne') Object.assign(cam, { at: [0, 1.2, 6], dist: 12 });
+  else if (id === 'revelation') Object.assign(cam, { dist: 24, pitch: .5 });
+  else if (id === 'ailes_de_sang') Object.assign(cam, { yaw: -2, dist: 7.5, suit: true, pitch: .3, at: [0, 1.2, 0] });
+  else if (/^ailes/.test(id)) Object.assign(cam, { yaw: -2, dist: 11, suit: true, pitch: .3, at: [0, 1.4, 0] });
+  else if (HEREDITAIRES[id]) Object.assign(cam, HEREDITAIRES[id].cam);
+  else if (id === 'eclipse_de_sang') Object.assign(cam, { dist: 33, at: [0, 9, 0], pitch: .14 });
+  else if (/^(rugissement|eblou)/.test(id)) cam.dist = 13;
+  else if (id === 'peau_de_braise') Object.assign(cam, { dist: 5.5, at: [0, 1.1, 0] });
+  else if (id === 'pacte_de_sang') Object.assign(cam, { dist: 7.5, at: [0, 1, 0], pitch: .4 });
+}
+for (const m of DATA.mancies) {
+  const h = document.createElement('h2'), c = `color-mix(in srgb, ${m.coul} 72%, white)`; h.textContent = `${m.sym} ${m.nom}`; h.style.setProperty('--c', c); $('liste').append(h);
+  for (const s of DATA.sorts.filter(s => s.mancie === m.cle)) { const b = document.createElement('button'); b.textContent = s.nom; b.dataset.id = s.id; b.style.setProperty('--c', c); b.onclick = () => choisir(s.id); $('liste').append(b); }
+}
+for (const [k, n, t] of [['client', 'Halos', 'Effets du mod, avec les particules lumineuses Ars Nouveau'], ['storm', 'ParticleStorm', 'Les 24 effets prédéfinis'], ['serveur', 'Minecraft', 'Particules classiques envoyées par le serveur'], ['traces', 'Tracés', 'Cercles et spirale en lignes']]) {
+  const l = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; i.checked = true; i.id = 'l-' + k; i.onchange = () => { W.layers[k] = i.checked; }; l.title = t; l.append(i, n); $('couches').append(l);
+}
+function noter() {
+  const id = courant && courant.id, seul = id === 'ailes_de_sang' || id === 'eclipse_de_sang' || !!(courant && courant.heritage), n = W.mode === 'jeu' && !seul ? "Ce que le jeu affichait avant la 1.8.0 : couleurs de ParticleStorm décalées et halos deux fois trop courts."
+    : W.mode === 'prevu' && !seul ? "Ce que les premiers effets devaient donner, sans leurs erreurs. Le jeu ne les utilise plus."
+    : courant && courant.heritage ? 'Sort héréditaire. Les six silhouettes vertes sont des ennemis.' + ({ cathedrale_celeste: ' Les trois autres sont tes alliés. Ici le sanctuaire est raccourci : en jeu il tient 20 s.', renaissance_du_phenix: ' Ici le vol est raccourci et suit un trajet tout fait : en jeu il dure 12 s et c\'est toi qui pilotes.' }[id] || '')
+    : id === 'eclipse_de_sang' ? 'Les six silhouettes servent de cibles. Le ciel rougit et la caméra tremble aussi en jeu.'
+    : /^ailes/.test(id) ? 'Démonstration : les étapes du vol s\'enchaînent toutes seules. En jeu, tu les déclenches avec Espace et le regard.'
+    : id === 'peau_de_braise' || id === 'pacte_de_sang' ? "En jeu, l'animation continue jusqu'à la fin de l'effet. Ici elle est raccourcie." : '';
+  $('note').textContent = n; $('note').hidden = !n;
+}
+function version(v) { W.mode = v; for (const k of ['jeu', 'prevu', 'mieux']) $('m-' + k).setAttribute('aria-pressed', v === k); noter(); lancer(); }
+$('m-prevu').onclick = () => version('prevu'); $('m-jeu').onclick = () => version('jeu'); $('m-mieux').onclick = () => version('mieux'); W.mode = 'mieux';
+$('jouer').onclick = () => pause(!marche);
+$('rejouer').onclick = () => { lancer(); pause(true); };
+$('pas').onclick = () => { pause(false); acc = 0; worldTick(); };
+$('niv').oninput = () => { W.level = +$('niv').value; $('nivo').textContent = W.level; decrire(); lancer(); };
+$('dist').oninput = () => { $('disto').textContent = $('dist').value; cadrer(); lancer(); };
+let g = null;
+cv.onpointerdown = e => { g = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove = e => { if (!g) return; cam.yaw += (e.clientX - g[0]) * .007; cam.pitch = Math.max(-.1, Math.min(1.5, cam.pitch + (e.clientY - g[1]) * .007)); g = [e.clientX, e.clientY]; };
+cv.onpointerup = cv.onpointercancel = () => { g = null; };
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(2, Math.min(60, cam.dist * Math.exp(e.deltaY * .001))); }, { passive: false });
+addEventListener('keydown', e => {
+  if (/INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
+  if (e.key === ' ') { e.preventDefault(); pause(!marche); }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const i = DATA.sorts.indexOf(courant), n = DATA.sorts.length; choisir(DATA.sorts[(i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n].id); }
+});
+</script>
+</body>
+</html>
