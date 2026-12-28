@@ -8,7 +8,8 @@ public enum Mancie {
    HEMATOMANCIE("hematomancie", "Hématomancie", "❤", -5237730),
    FURIE_NOCTURNE("furynocturne", "Furie Nocturne", "☾", -7713281),
    DRAGON_BLANC("dragonblanc", "Mancie du Dragon Blanc", "❄", -9456385, "dragonnier"),
-   DRAGON_NOIR("dragonnoir", "Mancie du Dragon Noir", "⚡", -2087382, "chasseur");
+   DRAGON_NOIR("dragonnoir", "Mancie du Dragon Noir", "⚡", -2087382, "chasseur"),
+   ARCANES("arcanes", "Arcanes", "✦", 0xFF8A30F0);
 
    private final String id;
    private final String displayName;

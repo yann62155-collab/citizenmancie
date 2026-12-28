@@ -34,6 +34,12 @@ public final class ModNetwork {
             BloodWings.onAction(sp, p.action(), p.charge());
          }
       });
+      r.playToClient(MondesPayload.TYPE, MondesPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> fr.citizen.mancie.client.PorteMondesScreen.ouvrir(p.mondes())));
+      r.playToServer(ChoixMondePayload.TYPE, ChoixMondePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+         if (ctx.player() instanceof ServerPlayer sp) {
+            fr.citizen.mancie.spell.Portes.choix(sp, p.monde());
+         }
+      }));
       r.playToServer(CastSpellPayload.TYPE, CastSpellPayload.STREAM_CODEC, (p, ctx) -> {
          if (ctx.player() instanceof ServerPlayer sp) {
             SpellCaster.cast(sp, p.spell());

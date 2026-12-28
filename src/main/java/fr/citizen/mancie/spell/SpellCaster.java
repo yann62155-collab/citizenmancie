@@ -79,6 +79,11 @@ public final class SpellCaster {
       return Math.max(1, (int)Math.round(s.cooldownTicks() * (1.0 - pct / 100.0)));
    }
 
+   /** Lance la recharge d'un sort qui se termine plus tard que son lancer. */
+   public static void recharger(ServerPlayer p, Spell s) {
+      Cooldowns.start(p, s, cooldown(p, s));
+   }
+
    public static void tick(ServerPlayer p) {
       Magie.runPending(p);
       for (Spell s : Sorts.parId().values()) {
