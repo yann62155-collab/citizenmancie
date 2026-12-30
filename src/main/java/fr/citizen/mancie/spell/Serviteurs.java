@@ -266,7 +266,13 @@ public final class Serviteurs {
          poussiere(siens.get(i));
       }
 
-      lvl.addFreshEntity(z);
+      Protections.enInvocation = true;
+      try {
+         lvl.addFreshEntity(z);
+      } finally {
+         Protections.enInvocation = false;
+      }
+
       Ordres o = ORDRES.get(maitre.getUUID());
       if (o != null && o.fige) {
          figer(z, true);
@@ -279,6 +285,13 @@ public final class Serviteurs {
 
    private static CompoundTag donnees(Entity e) {
       return e.getPersistentData().getCompound(CLE);
+   }
+
+   /** Vrai pour un serviteur dont le maître est là et dont le temps n'est pas fini. */
+   static boolean valide(Zombie z) {
+      MinecraftServer server = z.getServer();
+      CompoundTag d = donnees(z);
+      return z.getTags().contains(TAG) && server != null && d.hasUUID("maitre") && server.getPlayerList().getPlayer(d.getUUID("maitre")) != null && maintenant(server) <= d.getLong("fin");
    }
 
    public static boolean estServiteur(Entity e) {
@@ -549,20 +562,20 @@ public final class Serviteurs {
 
    // ------------------------------------------------------------ vie des serviteurs
 
-   @SubscribeEvent
+   /** En dernier, même si un mod de protection (WorldGuard…) a refusé l'arrivée : c'est nous qui décidons pour nos morts. */
+   @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST, receiveCanceled = true)
    public static void onJoin(EntityJoinLevelEvent event) {
       if (event.getLevel().isClientSide() || !(event.getEntity() instanceof Zombie z) || !z.getTags().contains(TAG)) {
          return;
       }
 
-      MinecraftServer server = z.getServer();
-      CompoundTag d = donnees(z);
-      if (server == null || !d.hasUUID("maitre") || server.getPlayerList().getPlayer(d.getUUID("maitre")) == null || maintenant(server) > d.getLong("fin")) {
+      if (!valide(z)) {
          // Chargé après la fin de son temps, ou sans son maître : il ne revient pas.
          event.setCanceled(true);
          return;
       }
 
+      event.setCanceled(false);
       appliquer(z);
       VIVANTS.put(z.getUUID(), z);
    }
