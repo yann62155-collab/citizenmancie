@@ -98,7 +98,7 @@ public final class ClientEvents {
 
       @SubscribeEvent
       public static void onRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
-         event.registerEntityRenderer(net.minecraft.world.entity.EntityType.ZOMBIE, ServiteurRenderer::new);
+         event.registerEntityRenderer(fr.citizen.mancie.spell.ModEntites.MORT.get(), ServiteurRenderer::new);
       }
 
       @SubscribeEvent

@@ -11,5 +11,6 @@
   "key.citizenmancie.raccourci.8": "Raccourci de sort 8",
   "key.citizenmancie.raccourci.9": "Raccourci de sort 9",
   "key.citizenmancie.raccourci.10": "Raccourci de sort 10",
-  "key.citizenmancie.ordres": "Ordres aux serviteurs (Maj : qui attaquer)"
+  "key.citizenmancie.ordres": "Ordres aux serviteurs (Maj : qui attaquer)",
+  "entity.citizenmancie.mort": "Mort"
 }

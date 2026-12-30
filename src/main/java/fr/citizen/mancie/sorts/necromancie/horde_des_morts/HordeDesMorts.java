@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
    mancie = Mancie.NECROMANCIE,
    ordre = 3,
    nom = "Horde des morts",
-   description = "Trente morts sortent de terre en trois vagues pour 45 s. Ils attaquent tout le monde sauf toi et ta faction. H : les arrêter.",
+   description = "Trente morts en armure (1000 points de vie, coups lourds) sortent de terre en trois vagues pour 45 s. Ils attaquent tout le monde sauf toi et ta faction. H : les arrêter.",
    recharge = 150,
    mana = 60
 )
@@ -35,7 +35,7 @@ public final class HordeDesMorts extends Spell {
       for (int i = 0; i < TOTAL; i++) {
          Vec3 t = Tombes.tombe(o, RAYONS, TOMBES, i);
          int k = Tombes.anneau(TOMBES, i);
-         acte(p, lvl, VAGUES[k] + i % 4, () -> Tombes.sortir(p, lvl, t, DUREE));
+         acte(p, lvl, VAGUES[k] + i % 4, () -> Tombes.sortir(p, lvl, t, DUREE, true));
       }
 
       for (int v : VAGUES) {

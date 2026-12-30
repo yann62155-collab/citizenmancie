@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.monster.Zombie;
+import fr.citizen.mancie.spell.Mort;
 import net.minecraft.world.phys.Vec3;
 
 /** Places où les morts sortent de terre, les mêmes pour le serveur et pour l'animation. */
@@ -38,12 +38,17 @@ public final class Tombes {
 
    /** Fait sortir un mort de la tombe i. */
    public static void sortir(ServerPlayer p, ServerLevel lvl, Vec3 tombe, int duree) {
+      sortir(p, lvl, tombe, duree, false);
+   }
+
+   /** fort : mort de la horde (armure, 1000 points de vie, coups lourds). */
+   public static void sortir(ServerPlayer p, ServerLevel lvl, Vec3 tombe, int duree, boolean fort) {
       Vec3 at = Serviteurs.place(lvl, tombe);
       if (at == null) {
          return;
       }
 
-      Zombie z = Serviteurs.invoquer(p, at, duree);
+      Mort z = Serviteurs.invoquer(p, at, duree, fort);
       if (z != null) {
          lvl.sendParticles(ParticleTypes.SOUL, at.x, at.y + 0.4, at.z, 10, 0.3, 0.3, 0.3, 0.04);
          lvl.sendParticles(ParticleTypes.SCULK_SOUL, at.x, at.y + 0.2, at.z, 6, 0.4, 0.1, 0.4, 0.02);

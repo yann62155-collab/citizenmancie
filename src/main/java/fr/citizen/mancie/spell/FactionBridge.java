@@ -62,6 +62,49 @@ public final class FactionBridge {
       }
    }
 
+   /**
+    * Mancie primordiale (Dragon Blanc ou Noir) de celui qui porte cet identifiant (compte ou personnage rangé de Citizen
+    * Personnage), s'il est Primodiau de sa faction ; sinon null.
+    */
+   public static Mancie primordiale(UUID cle) {
+      try {
+         Class<?> rtCls = Class.forName("fr.citizen.factions.platform.FactionRuntime");
+         Object rt = rtCls.getMethod("current").invoke(null);
+         if (rt == null) {
+            return null;
+         }
+
+         Object service = rtCls.getMethod("service").invoke(rt);
+         Object faction = service.getClass().getMethod("factionOf", UUID.class).invoke(service, cle);
+         if (faction == null) {
+            return null;
+         }
+
+         String fid = (String)faction.getClass().getMethod("id").invoke(faction);
+         Class<?> permCls = Class.forName("fr.citizen.factions.core.FactionPermission");
+         Object perm = null;
+         for (Object c : permCls.getEnumConstants()) {
+            if (((Enum<?>)c).name().equals("MONTER_PRIMORDIAL")) {
+               perm = c;
+            }
+         }
+
+         if (perm == null || !Boolean.TRUE.equals(service.getClass().getMethod("has", UUID.class, permCls).invoke(service, cle, perm))) {
+            return null;
+         }
+
+         for (Mancie m : Mancie.values()) {
+            if (m.primordial() && m.faction().equalsIgnoreCase(fid)) {
+               return m;
+            }
+         }
+
+         return null;
+      } catch (ReflectiveOperationException | RuntimeException e) {
+         return null;
+      }
+   }
+
    /** Identifiant de la faction du joueur (Citizen Factions), ou null s'il n'en a pas ou si le mod manque. */
    public static String factionId(UUID joueur) {
       try {

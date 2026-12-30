@@ -49,11 +49,10 @@ import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.ZombieAttackGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -66,7 +65,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -86,7 +84,7 @@ public final class Serviteurs {
    public static final int MAX = 40;
    private static final ResourceLocation FIGE = ResourceLocation.fromNamespaceAndPath("citizenmancie", "serviteur_fige");
    private static final Map<UUID, Ordres> ORDRES = new HashMap<>();
-   private static final Map<UUID, Zombie> VIVANTS = new LinkedHashMap<>();
+   private static final Map<UUID, Mort> VIVANTS = new LinkedHashMap<>();
    private static final Map<UUID, Faction> FACTIONS = new HashMap<>();
    private static final String[] PRENOMS = {
       "Aldric", "Bertrand", "Cédric", "Dorian", "Edmond", "Fulbert", "Gauvain", "Hugues", "Isambert", "Jehan", "Lancelin", "Mathurin", "Odon", "Perceval",
@@ -109,8 +107,11 @@ public final class Serviteurs {
    private record Faction(String id, long quand) {
    }
 
-   /** Ce qu'un héros garde de celui dont il porte le visage. */
-   public record Heros(String nom, String nomRp, UUID id, GameProfile profil, List<String> sorts, boolean primordial) {
+   /**
+    * Ce qu'un héros garde du personnage qu'il imite : son nom, son apparence (Citizen Personnage), le compte du joueur,
+    * ses sorts, et sa force et sa vie quand on les connaît (personnage joué par un joueur connecté).
+    */
+   public record Heros(String nom, UUID compte, String apparence, GameProfile profil, List<String> sorts, Mancie primordiale, double vie, double force, double armure, double solidite) {
    }
 
    // ------------------------------------------------------------ invocation
@@ -138,11 +139,33 @@ public final class Serviteurs {
       return null;
    }
 
-   /** Un mort au visage pris au hasard parmi les visages par défaut du jeu. */
-   public static Zombie invoquer(ServerPlayer maitre, Vec3 pos, int duree) {
-      ResolvableProfile profil = new ResolvableProfile(Optional.empty(), Optional.of(UUID.randomUUID()), new PropertyMap());
-      Zombie z = creer(maitre, pos, duree, profil, nomAleatoire(maitre.getRandom()), null);
-      if (z != null) {
+   /** Un mort au visage pris au hasard parmi les skins par défaut du jeu. */
+   public static Mort invoquer(ServerPlayer maitre, Vec3 pos, int duree) {
+      return invoquer(maitre, pos, duree, false);
+   }
+
+   /** fort : mort de la horde, en armure de fer, 1000 points de vie et des coups bien plus lourds. */
+   public static Mort invoquer(ServerPlayer maitre, Vec3 pos, int duree, boolean fort) {
+      Mort z = creer(maitre, pos, duree, nomAleatoire(maitre.getRandom()), null);
+      if (z != null && fort) {
+         z.modele(UUID.randomUUID());
+         attribut(z, Attributes.MAX_HEALTH, 1000.0);
+         z.setHealth(1000.0F);
+         attribut(z, Attributes.ATTACK_DAMAGE, 12.0);
+         attribut(z, Attributes.ARMOR_TOUGHNESS, 2.0);
+         attribut(z, Attributes.KNOCKBACK_RESISTANCE, 0.5);
+         ServerLevel lvl = maitre.serverLevel();
+         z.setItemSlot(EquipmentSlot.MAINHAND, Runes.arme(enchante(lvl, Items.IRON_SWORD, Enchantments.SHARPNESS, 3, Enchantments.UNBREAKING, 3)));
+         z.setItemSlot(EquipmentSlot.CHEST, Runes.armure(new ItemStack(Items.IRON_CHESTPLATE)));
+         z.setItemSlot(EquipmentSlot.LEGS, Runes.armure(new ItemStack(Items.IRON_LEGGINGS)));
+         z.setItemSlot(EquipmentSlot.FEET, Runes.armure(new ItemStack(Items.IRON_BOOTS)));
+         for (EquipmentSlot s : EquipmentSlot.values()) {
+            z.setDropChance(s, 0.0F);
+         }
+
+         ajouter(maitre, z);
+      } else if (z != null) {
+         z.modele(UUID.randomUUID());
          Item[] armes = {Items.IRON_SWORD, Items.STONE_SWORD, Items.IRON_AXE, Items.STONE_AXE, Items.AIR};
          Item arme = armes[maitre.getRandom().nextInt(armes.length)];
          if (arme != Items.AIR) {
@@ -152,49 +175,62 @@ public final class Serviteurs {
          if (maitre.getRandom().nextFloat() < 0.4F) {
             z.setItemSlot(EquipmentSlot.CHEST, new ItemStack(maitre.getRandom().nextBoolean() ? Items.CHAINMAIL_CHESTPLATE : Items.LEATHER_CHESTPLATE));
          }
+
+         ajouter(maitre, z);
       }
 
       return z;
    }
 
-   /** Écho d'un joueur : son visage, une armure et une lame de légende, et ses sorts s'il en a. */
-   public static Zombie invoquerHeros(ServerPlayer maitre, Vec3 pos, int duree, Heros h) {
-      ResolvableProfile profil = h.profil() != null
-         ? new ResolvableProfile(h.profil())
-         : new ResolvableProfile(Optional.of(h.nom()), Optional.ofNullable(h.id()), new PropertyMap());
-      String affiche = h.nomRp() != null ? h.nomRp() : h.nom();
-      Component nom = Component.literal("⚔ " + affiche + (h.primordial() ? " le Primordial" : "") + " ⚔").withColor(h.primordial() ? 0xFFD060 : 0xC8FFD0);
-      Zombie z = creer(maitre, pos, duree, profil, nom, h);
+   /** Écho d'un personnage : son apparence, sa force et sa vie, une armure et une lame de légende, et ses sorts. */
+   public static Mort invoquerHeros(ServerPlayer maitre, Vec3 pos, int duree, Heros h) {
+      boolean prim = h.primordiale() != null;
+      Component nom = Component.literal("⚔ " + h.nom() + (prim ? " le Primordial" : "") + " ⚔").withColor(prim ? 0xFFD060 : 0xC8FFD0);
+      Mort z = creer(maitre, pos, duree, nom, h);
       if (z == null) {
          return null;
       }
 
-      if (h.profil() == null || h.profil().getProperties().isEmpty()) {
-         // Visage d'un joueur absent : on va le chercher, la tête est changée quand il arrive.
+      z.modele(h.compte());
+      z.apparence(h.apparence());
+      // Le skin Minecraft du joueur, pour les personnages qui le gardent : porté par une tête qu'on ne dessine pas.
+      ResolvableProfile profil = h.profil() != null
+         ? new ResolvableProfile(h.profil())
+         : new ResolvableProfile(Optional.empty(), Optional.ofNullable(h.compte()), new PropertyMap());
+      ItemStack tete = new ItemStack(Items.PLAYER_HEAD);
+      tete.set(DataComponents.PROFILE, profil);
+      z.setItemSlot(EquipmentSlot.HEAD, tete);
+      if ((h.profil() == null || h.profil().getProperties().isEmpty()) && h.compte() != null) {
          profil.resolve().thenAccept(complet -> maitre.server.execute(() -> {
             if (z.isAlive()) {
-               ItemStack tete = new ItemStack(Items.PLAYER_HEAD);
-               tete.set(DataComponents.PROFILE, complet);
-               z.setItemSlot(EquipmentSlot.HEAD, tete);
+               ItemStack t = new ItemStack(Items.PLAYER_HEAD);
+               t.set(DataComponents.PROFILE, complet);
+               z.setItemSlot(EquipmentSlot.HEAD, t);
             }
          }));
       }
 
       ServerLevel lvl = maitre.serverLevel();
-      double vie = h.primordial() ? 100.0 : 60.0;
+      double vie = Math.max(h.vie(), prim ? 100.0 : 60.0);
       attribut(z, Attributes.MAX_HEALTH, vie);
       z.setHealth((float)vie);
-      attribut(z, Attributes.ATTACK_DAMAGE, h.primordial() ? 6.0 : 4.0);
+      attribut(z, Attributes.ATTACK_DAMAGE, Math.max(h.force(), prim ? 8.0 : 4.0));
+      attribut(z, Attributes.ARMOR, h.armure());
+      attribut(z, Attributes.ARMOR_TOUGHNESS, Math.max(h.solidite(), 4.0));
       attribut(z, Attributes.MOVEMENT_SPEED, 0.3);
       attribut(z, Attributes.KNOCKBACK_RESISTANCE, 0.8);
-      attribut(z, Attributes.ARMOR_TOUGHNESS, 4.0);
-      z.setItemSlot(EquipmentSlot.MAINHAND, enchante(lvl, Items.NETHERITE_SWORD, Enchantments.SHARPNESS, 5, Enchantments.FIRE_ASPECT, 2));
-      z.setItemSlot(EquipmentSlot.CHEST, enchante(lvl, Items.NETHERITE_CHESTPLATE, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3));
-      z.setItemSlot(EquipmentSlot.LEGS, enchante(lvl, Items.NETHERITE_LEGGINGS, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3));
-      z.setItemSlot(EquipmentSlot.FEET, enchante(lvl, Items.NETHERITE_BOOTS, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3));
+      z.setItemSlot(EquipmentSlot.MAINHAND, Runes.arme(enchante(lvl, Items.NETHERITE_SWORD, Enchantments.SHARPNESS, 5, Enchantments.FIRE_ASPECT, 2)));
+      z.setItemSlot(EquipmentSlot.CHEST, Runes.armure(enchante(lvl, Items.NETHERITE_CHESTPLATE, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3)));
+      z.setItemSlot(EquipmentSlot.LEGS, Runes.armure(enchante(lvl, Items.NETHERITE_LEGGINGS, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3)));
+      z.setItemSlot(EquipmentSlot.FEET, Runes.armure(enchante(lvl, Items.NETHERITE_BOOTS, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3)));
       z.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
-      z.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, duree, h.primordial() ? 1 : 0, false, false));
+      for (EquipmentSlot s : EquipmentSlot.values()) {
+         z.setDropChance(s, 0.0F);
+      }
+
+      z.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, duree, prim ? 1 : 0, false, false));
       z.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, duree, 0, false, false));
+      ajouter(maitre, z);
       return z;
    }
 
@@ -213,38 +249,28 @@ public final class Serviteurs {
       }
    }
 
-   private static Zombie creer(ServerPlayer maitre, Vec3 pos, int duree, ResolvableProfile profil, Component nom, Heros h) {
+   private static Mort creer(ServerPlayer maitre, Vec3 pos, int duree, Component nom, Heros h) {
       ServerLevel lvl = maitre.serverLevel();
-      Zombie z = EntityType.ZOMBIE.create(lvl);
+      Mort z = ModEntites.MORT.get().create(lvl);
       if (z == null) {
          return null;
       }
 
       z.moveTo(pos.x, pos.y, pos.z, maitre.getRandom().nextFloat() * 360.0F, 0.0F);
-      z.setBaby(false);
       z.setCanPickUpLoot(false);
-      z.setPersistenceRequired();
       z.setCustomName(nom);
       z.setCustomNameVisible(true);
-      ItemStack tete = new ItemStack(Items.PLAYER_HEAD);
-      tete.set(DataComponents.PROFILE, profil);
-      z.setItemSlot(EquipmentSlot.HEAD, tete);
       for (EquipmentSlot s : EquipmentSlot.values()) {
          z.setDropChance(s, 0.0F);
       }
 
-      attribut(z, Attributes.MAX_HEALTH, 24.0);
-      z.setHealth(24.0F);
-      attribut(z, Attributes.ATTACK_DAMAGE, 3.5);
-      attribut(z, Attributes.FOLLOW_RANGE, 32.0);
-      attribut(z, Attributes.SPAWN_REINFORCEMENTS_CHANCE, 0.0);
       z.addTag(TAG);
       CompoundTag d = new CompoundTag();
       d.putUUID("maitre", maitre.getUUID());
       d.putLong("fin", maintenant(maitre.server) + duree);
       if (h != null) {
          d.putBoolean("heros", true);
-         d.putBoolean("primordial", h.primordial());
+         d.putBoolean("primordial", h.primordiale() != null);
          ListTag l = new ListTag();
          for (String s : h.sorts()) {
             l.add(StringTag.valueOf(s));
@@ -254,21 +280,27 @@ public final class Serviteurs {
       }
 
       z.getPersistentData().put(CLE, d);
-      // Place libre : les plus anciens repartent en poussière.
-      List<Zombie> siens = new ArrayList<>();
-      for (Zombie v : VIVANTS.values()) {
-         if (maitre.getUUID().equals(maitre(v)) && !estHeros(v)) {
-            siens.add(v);
-         }
-      }
+      return z;
+   }
 
-      for (int i = 0; h == null && i <= siens.size() - MAX; i++) {
-         poussiere(siens.get(i));
+   /** Fait entrer le mort dans le monde ; s'il y en a trop, les plus anciens repartent en poussière. */
+   private static void ajouter(ServerPlayer maitre, Mort z) {
+      if (!estHeros(z)) {
+         List<Mort> siens = new ArrayList<>();
+         for (Mort v : VIVANTS.values()) {
+            if (maitre.getUUID().equals(maitre(v)) && !estHeros(v)) {
+               siens.add(v);
+            }
+         }
+
+         for (int i = 0; i <= siens.size() - MAX; i++) {
+            poussiere(siens.get(i));
+         }
       }
 
       Protections.enInvocation = true;
       try {
-         lvl.addFreshEntity(z);
+         maitre.serverLevel().addFreshEntity(z);
       } finally {
          Protections.enInvocation = false;
       }
@@ -277,8 +309,6 @@ public final class Serviteurs {
       if (o != null && o.fige) {
          figer(z, true);
       }
-
-      return z;
    }
 
    // ------------------------------------------------------------ qui est qui
@@ -288,14 +318,14 @@ public final class Serviteurs {
    }
 
    /** Vrai pour un serviteur dont le maître est là et dont le temps n'est pas fini. */
-   static boolean valide(Zombie z) {
+   static boolean valide(Mort z) {
       MinecraftServer server = z.getServer();
       CompoundTag d = donnees(z);
       return z.getTags().contains(TAG) && server != null && d.hasUUID("maitre") && server.getPlayerList().getPlayer(d.getUUID("maitre")) != null && maintenant(server) <= d.getLong("fin");
    }
 
    public static boolean estServiteur(Entity e) {
-      return e instanceof Zombie && e.getTags().contains(TAG);
+      return e instanceof Mort && e.getTags().contains(TAG);
    }
 
    public static boolean estHeros(Entity e) {
@@ -319,7 +349,7 @@ public final class Serviteurs {
    }
 
    /** Vrai si le serviteur z doit attaquer e. */
-   static boolean cible(Zombie z, LivingEntity e, boolean defense) {
+   static boolean cible(Mort z, LivingEntity e, boolean defense) {
       if (e == null || !e.isAlive() || e == z) {
          return false;
       }
@@ -346,31 +376,31 @@ public final class Serviteurs {
       return defense || e instanceof Enemy;
    }
 
-   private static ServerPlayer maitreEnLigne(Zombie z) {
+   private static ServerPlayer maitreEnLigne(Mort z) {
       UUID m = maitre(z);
       return m != null && z.getServer() != null ? z.getServer().getPlayerList().getPlayer(m) : null;
    }
 
    // ------------------------------------------------------------ comportement
 
-   private static void appliquer(Zombie z) {
-      z.goalSelector.removeAllGoals(g -> true);
-      z.targetSelector.removeAllGoals(g -> true);
-      z.goalSelector.addGoal(0, new FloatGoal(z));
-      z.goalSelector.addGoal(2, new ZombieAttackGoal(z, 1.15, true));
-      z.goalSelector.addGoal(5, new Suivre(z));
-      z.goalSelector.addGoal(8, new LookAtPlayerGoal(z, Player.class, 8.0F));
-      z.goalSelector.addGoal(8, new RandomLookAroundGoal(z));
-      z.targetSelector.addGoal(1, new Defendre(z));
-      z.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(z, LivingEntity.class, 5, false, false, e -> cible(z, e, false)));
+   private static void appliquer(Mort z) {
+      z.buts().removeAllGoals(g -> true);
+      z.cibles().removeAllGoals(g -> true);
+      z.buts().addGoal(0, new FloatGoal(z));
+      z.buts().addGoal(2, new MeleeAttackGoal(z, 1.15, true));
+      z.buts().addGoal(5, new Suivre(z));
+      z.buts().addGoal(8, new LookAtPlayerGoal(z, Player.class, 8.0F));
+      z.buts().addGoal(8, new RandomLookAroundGoal(z));
+      z.cibles().addGoal(1, new Defendre(z));
+      z.cibles().addGoal(2, new NearestAttackableTargetGoal<>(z, LivingEntity.class, 5, false, false, e -> cible(z, e, false)));
    }
 
    /** Revient vers le maître quand il n'y a personne à frapper. */
    private static final class Suivre extends Goal {
-      private final Zombie z;
+      private final Mort z;
       private int attente;
 
-      Suivre(Zombie z) {
+      Suivre(Mort z) {
          this.z = z;
          this.setFlags(EnumSet.of(Goal.Flag.MOVE));
       }
@@ -413,10 +443,10 @@ public final class Serviteurs {
 
    /** Frappe ce qui blesse le maître, ou ce que le maître frappe. */
    private static final class Defendre extends TargetGoal {
-      private final Zombie z;
+      private final Mort z;
       private LivingEntity proie;
 
-      Defendre(Zombie z) {
+      Defendre(Mort z) {
          super(z, false);
          this.z = z;
          this.setFlags(EnumSet.of(Goal.Flag.TARGET));
@@ -452,7 +482,7 @@ public final class Serviteurs {
       }
    }
 
-   private static void figer(Zombie z, boolean fige) {
+   private static void figer(Mort z, boolean fige) {
       AttributeInstance v = z.getAttribute(Attributes.MOVEMENT_SPEED);
       if (v == null) {
          return;
@@ -466,7 +496,7 @@ public final class Serviteurs {
    }
 
    /** Le mort retourne à la poussière. */
-   public static void poussiere(Zombie z) {
+   public static void poussiere(Mort z) {
       if (z.level() instanceof ServerLevel lvl) {
          lvl.sendParticles(ParticleTypes.SOUL, z.getX(), z.getY() + 1.0, z.getZ(), 12, 0.3, 0.6, 0.3, 0.02);
          lvl.sendParticles(ParticleTypes.LARGE_SMOKE, z.getX(), z.getY() + 0.8, z.getZ(), 8, 0.3, 0.5, 0.3, 0.01);
@@ -481,7 +511,7 @@ public final class Serviteurs {
 
    public static int nombre(UUID maitre) {
       int n = 0;
-      for (Zombie z : VIVANTS.values()) {
+      for (Mort z : VIVANTS.values()) {
          if (maitre.equals(maitre(z))) {
             n++;
          }
@@ -503,7 +533,7 @@ public final class Serviteurs {
       String dit;
       if (ordre == 0) {
          o.fige = !o.fige;
-         for (Zombie z : List.copyOf(VIVANTS.values())) {
+         for (Mort z : List.copyOf(VIVANTS.values())) {
             if (m.equals(maitre(z))) {
                figer(z, o.fige);
             }
@@ -512,7 +542,7 @@ public final class Serviteurs {
          dit = o.fige ? "Tes serviteurs ne bougent plus." : "Tes serviteurs repartent.";
       } else if (ordre == 1) {
          o.tous = !o.tous;
-         for (Zombie z : List.copyOf(VIVANTS.values())) {
+         for (Mort z : List.copyOf(VIVANTS.values())) {
             if (m.equals(maitre(z)) && z.getTarget() != null && !cible(z, z.getTarget(), false)) {
                z.setTarget(null);
             }
@@ -520,7 +550,7 @@ public final class Serviteurs {
 
          dit = o.tous ? "Tes serviteurs attaquent tout le monde, ta faction comprise." : "Tes serviteurs épargnent ta faction.";
       } else {
-         for (Zombie z : List.copyOf(VIVANTS.values())) {
+         for (Mort z : List.copyOf(VIVANTS.values())) {
             if (m.equals(maitre(z))) {
                poussiere(z);
             }
@@ -565,7 +595,7 @@ public final class Serviteurs {
    /** En dernier, même si un mod de protection (WorldGuard…) a refusé l'arrivée : c'est nous qui décidons pour nos morts. */
    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST, receiveCanceled = true)
    public static void onJoin(EntityJoinLevelEvent event) {
-      if (event.getLevel().isClientSide() || !(event.getEntity() instanceof Zombie z) || !z.getTags().contains(TAG)) {
+      if (event.getLevel().isClientSide() || !(event.getEntity() instanceof Mort z) || !z.getTags().contains(TAG)) {
          return;
       }
 
@@ -582,7 +612,7 @@ public final class Serviteurs {
 
    @SubscribeEvent
    public static void onLeave(EntityLeaveLevelEvent event) {
-      if (!event.getLevel().isClientSide() && event.getEntity() instanceof Zombie z && z.getTags().contains(TAG)) {
+      if (!event.getLevel().isClientSide() && event.getEntity() instanceof Mort z && z.getTags().contains(TAG)) {
          VIVANTS.remove(z.getUUID());
       }
    }
@@ -590,7 +620,7 @@ public final class Serviteurs {
    @SubscribeEvent
    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
       UUID m = event.getEntity().getUUID();
-      for (Zombie z : List.copyOf(VIVANTS.values())) {
+      for (Mort z : List.copyOf(VIVANTS.values())) {
          if (m.equals(maitre(z))) {
             poussiere(z);
          }
@@ -614,13 +644,6 @@ public final class Serviteurs {
    }
 
    @SubscribeEvent
-   public static void onConversion(LivingConversionEvent.Pre event) {
-      if (estServiteur(event.getEntity())) {
-         event.setCanceled(true);
-      }
-   }
-
-   @SubscribeEvent
    public static void onTick(ServerTickEvent.Post event) {
       MinecraftServer server = event.getServer();
       if (server.getTickCount() % 5 != 0 || VIVANTS.isEmpty()) {
@@ -628,15 +651,21 @@ public final class Serviteurs {
       }
 
       long t = maintenant(server);
-      Iterator<Zombie> it = List.copyOf(VIVANTS.values()).iterator();
+      Iterator<Mort> it = List.copyOf(VIVANTS.values()).iterator();
       while (it.hasNext()) {
-         Zombie z = it.next();
+         Mort z = it.next();
          if (z.isRemoved()) {
             VIVANTS.remove(z.getUUID());
             continue;
          }
 
          CompoundTag d = donnees(z);
+         if (!d.getBoolean("plein") && z.tickCount > 2) {
+            // La rune de Vie des armures ajoute des points de vie une fois l'armure portée : on remplit la barre.
+            z.setHealth(z.getMaxHealth());
+            d.putBoolean("plein", true);
+         }
+
          ServerPlayer m = maitreEnLigne(z);
          if (m == null || t > d.getLong("fin")) {
             poussiere(z);
@@ -652,7 +681,7 @@ public final class Serviteurs {
    }
 
    /** Le héros lance un des sorts de celui qu'il imite, s'il a quelqu'un à portée. */
-   private static boolean sortDuHeros(Zombie z, CompoundTag d) {
+   private static boolean sortDuHeros(Mort z, CompoundTag d) {
       LivingEntity cible = z.getTarget();
       if (cible == null || !cible.isAlive() || z.distanceToSqr(cible) > 22.0 * 22.0 || !z.hasLineOfSight(cible)) {
          return false;
