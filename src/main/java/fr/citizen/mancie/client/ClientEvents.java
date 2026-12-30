@@ -19,8 +19,21 @@ import net.neoforged.neoforge.client.event.ClientTickEvent.Post;
 
 public final class ClientEvents {
    public static final KeyMapping ROULETTE = new KeyMapping("key.citizenmancie.roulette", Type.KEYSYM, 71, "key.categories.citizenmancie");
+   /** Ordres aux serviteurs : seule, ils s'arrêtent ou repartent ; avec Maj, ils attaquent tout le monde ou épargnent la faction. */
+   public static final KeyMapping ORDRES = new KeyMapping("key.citizenmancie.ordres", Type.KEYSYM, 72, "key.categories.citizenmancie");
 
    private ClientEvents() {
+   }
+
+   private static boolean necromancien() {
+      for (String id : ClientSpellData.spells()) {
+         fr.citizen.mancie.spell.Spell s = fr.citizen.mancie.spell.Spell.byId(id);
+         if (s != null && s.mancie() == fr.citizen.mancie.spell.Mancie.NECROMANCIE) {
+            return true;
+         }
+      }
+
+      return false;
    }
 
    @EventBusSubscriber(modid = "citizenmancie", value = Dist.CLIENT)
@@ -36,6 +49,12 @@ public final class ClientEvents {
             }
 
             SpellShortcuts.tick(mc);
+            while (ClientEvents.ORDRES.consumeClick()) {
+               if (mc.screen == null && necromancien()) {
+                  net.neoforged.neoforge.network.PacketDistributor.sendToServer(new fr.citizen.mancie.network.OrdrePayload(net.minecraft.client.gui.screens.Screen.hasShiftDown() ? 1 : 0));
+               }
+            }
+
             if (!mc.isPaused()) {
                ClientWings.tick(mc.level);
             }
@@ -70,10 +89,16 @@ public final class ClientEvents {
       @SubscribeEvent
       public static void onKeys(RegisterKeyMappingsEvent event) {
          event.register(ClientEvents.ROULETTE);
+         event.register(ClientEvents.ORDRES);
 
          for (KeyMapping key : SpellShortcuts.KEYS) {
             event.register(key);
          }
+      }
+
+      @SubscribeEvent
+      public static void onRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+         event.registerEntityRenderer(net.minecraft.world.entity.EntityType.ZOMBIE, ServiteurRenderer::new);
       }
 
       @SubscribeEvent

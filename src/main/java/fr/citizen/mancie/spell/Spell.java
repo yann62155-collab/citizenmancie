@@ -149,8 +149,9 @@ public abstract class Spell {
       return this.fiche.vie();
    }
 
+   /** Mana payé au lancer : le double de la fiche, pour toutes les mancies. */
    public final int manaCost() {
-      return this.fiche.mana();
+      return 2 * this.fiche.mana();
    }
 
    public final boolean interdit() {

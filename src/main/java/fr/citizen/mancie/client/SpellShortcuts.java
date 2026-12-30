@@ -28,9 +28,16 @@ public final class SpellShortcuts {
 
    static {
       for (int i = 0; i < COUNT; i++) {
-         // Pavé numérique : 1 à 9, puis 0 pour le dixième.
-         int key = i == 9 ? GLFW.GLFW_KEY_KP_0 : GLFW.GLFW_KEY_KP_1 + i;
-         KEYS[i] = new KeyMapping("key.citizenmancie.raccourci." + (i + 1), Type.KEYSYM, key, "key.categories.citizenmancie");
+         // Alt + 1 à 9, puis Alt + 0 pour le dixième : marche aussi sans pavé numérique.
+         int key = i == 9 ? GLFW.GLFW_KEY_0 : GLFW.GLFW_KEY_1 + i;
+         KEYS[i] = new KeyMapping(
+            "key.citizenmancie.raccourci." + (i + 1),
+            net.neoforged.neoforge.client.settings.KeyConflictContext.IN_GAME,
+            net.neoforged.neoforge.client.settings.KeyModifier.ALT,
+            Type.KEYSYM,
+            key,
+            "key.categories.citizenmancie"
+         );
       }
 
       load();

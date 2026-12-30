@@ -19,23 +19,26 @@ mancies = [
     {"id": m[1], "nom": m[2], "sym": m[3], "coul": "#%06x" % (int(m[4]) & 0xFFFFFF), "cle": m[0]}
     for m in re.findall(r'(\w+)\("(\w+)", "([^"]+)", "([^"]+)", (-?\d+)', (JAVA / "Mancie.java").read_text("utf-8"))
 ]
-dessins = "".join((ICI / f).read_text("utf-8") for f in ("sorts.js", "ameliore.js", "hereditaires.js"))
+FICHIERS_JS = ("sorts.js", "ameliore.js", "hereditaires.js", "necromancie.js")
+dessins = "".join((ICI / f).read_text("utf-8") for f in FICHIERS_JS)
 sorts = []
 for f in (JAVA.parent / "sorts").rglob("*.java"):
     fiche = re.search(r"@Sort\((.*?)\n\)", f.read_text("utf-8"), re.S)
     if fiche:
         c = dict(re.findall(r'(?m)^\s*(\w+) = "?(.*?)"?,?$', fiche[1]))
-        sorts.append({"id": c["id"], "mancie": c["mancie"].split(".")[1], "nom": c["nom"], "desc": c["description"], "cd": float(c["recharge"]), "vie": float(c.get("vie", 0)), "mana": int(c["mana"]), "ordre": int(c["ordre"])})
+        sorts.append({"id": c["id"], "mancie": c["mancie"].split(".")[1], "nom": c["nom"], "desc": c["description"], "cd": float(c["recharge"]), "vie": float(c.get("vie", 0)), "mana": 2 * int(c["mana"]), "ordre": int(c["ordre"])})
 sorts.sort(key=lambda s: ([m["cle"] for m in mancies].index(s["mancie"]), s.pop("ordre"), s["id"]))
 # Les deux dragons partagent leurs dessins, nommés sans leur couleur.
 for s in [s for s in sorts if not re.search(r"\b" + re.sub(r"_dragon_(blanc|noir)$", "", s["id"]) + r"(_dragon_\w+)?\b", dessins)]:
     print("Sans dessin dans l'aperçu, ignoré :", s["id"])
     sorts.remove(s)
-assert len(mancies) == 6 and sorts, (len(mancies), len(sorts))
+assert len(mancies) >= 6 and sorts, (len(mancies), len(sorts))
 # Sorts héréditaires : dessinés dans hereditaires.js, sans version « avant la 1.8.0 ».
 for s in sorts:
-    if s["id"] in ("renaissance_du_phenix", "cathedrale_celeste", "nuit_sans_fin", "ere_glaciaire", "ragnarok", "comete_de_feu", "laser_divin"):
+    if s["id"] in ("renaissance_du_phenix", "cathedrale_celeste", "nuit_sans_fin", "ere_glaciaire", "ragnarok", "comete_de_feu", "laser_divin", "appel_des_heros"):
         s["heritage"] = True
+    elif s["mancie"] == "NECROMANCIE":
+        s["seul"] = True
 
 # --- émetteurs ParticleStorm
 storm = {}
@@ -87,6 +90,6 @@ atlas.save(tampon, "PNG")
 
 donnees = {"mancies": mancies, "sorts": sorts, "storm": storm, "uv": uv, "atlas": "data:image/png;base64," + base64.b64encode(tampon.getvalue()).decode()}
 html = (ICI / "gabarit.html").read_text("utf-8")
-html = html.replace("/*DONNEES*/", "const DATA = " + json.dumps(donnees, ensure_ascii=False) + ";").replace("/*SORTS*/", (ICI / "sorts.js").read_text("utf-8") + (ICI / "ameliore.js").read_text("utf-8") + (ICI / "hereditaires.js").read_text("utf-8"))
+html = html.replace("/*DONNEES*/", "const DATA = " + json.dumps(donnees, ensure_ascii=False) + ";").replace("/*SORTS*/", "".join((ICI / f).read_text("utf-8") for f in FICHIERS_JS))
 Path(sortie).write_text(html, "utf-8", newline="\n")
 print(f"{sortie} : {len(html) // 1024} Ko, {len(sorts)} sorts, {len(storm)} émetteurs, {len(images)} textures")

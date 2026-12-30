@@ -34,6 +34,17 @@ public final class ModNetwork {
             BloodWings.onAction(sp, p.action(), p.charge());
          }
       });
+      r.playToClient(ChoixPayload.TYPE, ChoixPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> fr.citizen.mancie.client.ChoixScreen.ouvrir(p)));
+      r.playToServer(ReponsePayload.TYPE, ReponsePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+         if (ctx.player() instanceof ServerPlayer sp) {
+            fr.citizen.mancie.spell.Choix.reponse(sp, p.sort(), p.choix());
+         }
+      }));
+      r.playToServer(OrdrePayload.TYPE, OrdrePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+         if (ctx.player() instanceof ServerPlayer sp) {
+            fr.citizen.mancie.spell.Serviteurs.ordre(sp, p.ordre());
+         }
+      }));
       r.playToClient(MondesPayload.TYPE, MondesPayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> fr.citizen.mancie.client.PorteMondesScreen.ouvrir(p.mondes())));
       r.playToServer(ChoixMondePayload.TYPE, ChoixMondePayload.STREAM_CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
          if (ctx.player() instanceof ServerPlayer sp) {

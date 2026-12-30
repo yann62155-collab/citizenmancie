@@ -135,7 +135,7 @@ function dessiner(pt) {
   if (!W.caster.hidden) perso(o, pos, L([.85, .66, .52]), L([.32, .36, .48]), L([.2, .22, .3]), 1, false);
   if (W.caster.couche || W.caster.coucheO) for (let i = nSol * 7; i < o.length; i += 7) { const v = add(pos, allonge([o[i] - pos[0], o[i + 1] - pos[1], o[i + 2] - pos[2]], pt)); o[i] = v[0]; o[i + 1] = v[1]; o[i + 2] = v[2]; }
   if (W.target) perso(o, W.target, L([.36, .55, .32]), L([.2, .5, .52]), L([.26, .24, .5]), 1, true);
-  for (const e of W.foule) e.ami ? perso(o, e.p, L([.85, .66, .52]), L([.7, .62, .4]), L([.4, .34, .22]), 1, false) : perso(o, e.p, L([.36, .55, .32]), L([.2, .5, .52]), L([.26, .24, .5]), 1, true);
+  for (const e of W.foule) e.heros ? perso(o, e.p, L([.86, .7, .55]), L([.32, .3, .36]), L([.2, .19, .24]), 1, false) : e.mort ? perso(o, e.p, L([.6, .66, .56]), L([.34, .4, .3]), L([.24, .22, .2]), 1, true) : e.ami ? perso(o, e.p, L([.85, .66, .52]), L([.7, .62, .4]), L([.4, .34, .22]), 1, false) : perso(o, e.p, L([.36, .55, .32]), L([.2, .5, .52]), L([.26, .24, .5]), 1, true);
   gl.useProgram(pForme()); gl.uniformMatrix4fv(pForme('M'), false, m); gl.uniform3fv(pForme('ciel'), ciel); gl.uniform3fv(pForme('ici'), pos);
   gl.bindVertexArray(vaoF); gl.bindBuffer(gl.ARRAY_BUFFER, bufF); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.STREAM_DRAW);
   gl.uniform1f(pForme('sol'), 1); gl.drawArrays(gl.TRIANGLES, 0, nSol); gl.uniform1f(pForme('sol'), 0); gl.drawArrays(gl.TRIANGLES, nSol, o.length / 7 - nSol);
@@ -184,7 +184,7 @@ function boucle(t) {
   const dt = Math.min(.1, (t - der) / 1000 || 0); der = t;
   if (marche) {
     acc += dt * 20 * +$('vit').value;
-    while (acc >= 1) { acc--; worldTick(); if (!alive() || W.tick > (W.mode === 'mieux' || /^(ailes|eclipse)_de_sang/.test(courant.id) || courant.heritage ? 420 : 140)) { if (++fin > 8 && $('boucle').checked) lancer(); } }
+    while (acc >= 1) { acc--; worldTick(); if (!alive() || W.tick > (W.mode === 'mieux' || /^(ailes|eclipse)_de_sang/.test(courant.id) || courant.heritage || courant.seul ? 420 : 140)) { if (++fin > 8 && $('boucle').checked) lancer(); } }
   }
   dessiner(Math.min(1, acc)); requestAnimationFrame(boucle);
 }
@@ -225,8 +225,11 @@ for (const [k, n, t] of [['client', 'Halos', 'Effets du mod, avec les particules
   const l = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; i.checked = true; i.id = 'l-' + k; i.onchange = () => { W.layers[k] = i.checked; }; l.title = t; l.append(i, n); $('couches').append(l);
 }
 function noter() {
-  const id = courant && courant.id, seul = id === 'ailes_de_sang' || id === 'eclipse_de_sang' || !!(courant && courant.heritage), n = W.mode === 'jeu' && !seul ? "Ce que le jeu affichait avant la 1.8.0 : couleurs de ParticleStorm décalées et halos deux fois trop courts."
+  const id = courant && courant.id, seul = id === 'ailes_de_sang' || id === 'eclipse_de_sang' || !!(courant && (courant.heritage || courant.seul)), n = W.mode === 'jeu' && !seul ? "Ce que le jeu affichait avant la 1.8.0 : couleurs de ParticleStorm décalées et halos deux fois trop courts."
     : W.mode === 'prevu' && !seul ? "Ce que les premiers effets devaient donner, sans leurs erreurs. Le jeu ne les utilise plus."
+    : id === 'appel_des_heros' ? "Sort héréditaire. Les deux silhouettes dorées sont les échos des joueurs choisis : en jeu, ils ont leur visage, leurs sorts et une armure de netherite. Les six vertes sont des ennemis."
+    : id === 'pentagramme_maudit' ? "Les six silhouettes vertes sont des ennemis : chaque frappe les soulève. En jeu, tes serviteurs sont épargnés."
+    : courant && courant.seul ? "Les silhouettes grises qui sortent de terre sont tes serviteurs : en jeu, chacun a un visage de joueur et un nom. Les six vertes sont des ennemis."
     : courant && courant.heritage ? 'Sort héréditaire. Les six silhouettes vertes sont des ennemis.' + ({ cathedrale_celeste: ' Les trois autres sont tes alliés. Ici le sanctuaire est raccourci : en jeu il tient 20 s.', renaissance_du_phenix: ' Ici le vol est raccourci et suit un trajet tout fait : en jeu il dure 12 s et c\'est toi qui pilotes.' }[id] || '')
     : id === 'eclipse_de_sang' ? 'Les six silhouettes servent de cibles. Le ciel rougit et la caméra tremble aussi en jeu.'
     : /^ailes/.test(id) ? 'Démonstration : les étapes du vol s\'enchaînent toutes seules. En jeu, tu les déclenches avec Espace et le regard.'

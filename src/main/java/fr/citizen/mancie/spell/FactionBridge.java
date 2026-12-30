@@ -62,6 +62,30 @@ public final class FactionBridge {
       }
    }
 
+   /** Identifiant de la faction du joueur (Citizen Factions), ou null s'il n'en a pas ou si le mod manque. */
+   public static String factionId(UUID joueur) {
+      try {
+         Class<?> rtCls = Class.forName("fr.citizen.factions.platform.FactionRuntime");
+         Object rt = rtCls.getMethod("current").invoke(null);
+         if (rt == null) {
+            return null;
+         }
+
+         Object service = rtCls.getMethod("service").invoke(rt);
+         Object faction = service.getClass().getMethod("factionOf", UUID.class).invoke(service, joueur);
+         return faction == null ? null : (String)faction.getClass().getMethod("id").invoke(faction);
+      } catch (ClassNotFoundException e) {
+         return null;
+      } catch (ReflectiveOperationException | RuntimeException e) {
+         if (!warned) {
+            warned = true;
+            CitizenMancie.LOGGER.warn("[Citizen Mancie] Lecture de Citizen Factions impossible : {}", e.toString());
+         }
+
+         return null;
+      }
+   }
+
    public static String message(FactionBridge.Status s, Mancie m) {
       String faction = m == Mancie.DRAGON_BLANC ? "Dragonnier" : "Chasseur de dragon";
 
