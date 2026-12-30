@@ -50,3 +50,7 @@ Tout est appliqué **immédiatement en jeu**, sans redémarrer le serveur.
 - **Citizen Bedrock** : menu natif pour les joueurs console (facultatif).
 
 Anti-triche : un bloc posé par un joueur puis recassé ne rapporte rien ; seules les cultures mûres comptent ; rien en créatif.
+
+## Interface
+Le panneau des compétences reprend le style des menus Citizen (cadre royal, boutons, blason).
+Polices Cinzel et Cinzel Decorative sous licence SIL Open Font License (voir `licences/`).
