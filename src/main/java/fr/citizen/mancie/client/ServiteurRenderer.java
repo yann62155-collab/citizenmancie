@@ -42,7 +42,41 @@ public final class ServiteurRenderer extends ZombieRenderer {
       }
 
       ResolvableProfile profil = tete.get(DataComponents.PROFILE);
-      return profil == null ? null : Minecraft.getInstance().getSkinManager().getInsecureSkin(profil.gameProfile());
+      if (profil == null) {
+         return null;
+      }
+
+      // Écho d'un joueur : le skin de son personnage Citizen Personnage, s'il en a un.
+      if (profil.id().isPresent()) {
+         PlayerSkin perso = skinPersonnage(profil.id().get());
+         if (perso != null) {
+            return perso;
+         }
+      }
+
+      return Minecraft.getInstance().getSkinManager().getInsecureSkin(profil.gameProfile());
+   }
+
+   private static java.lang.reflect.Method skinPour;
+   private static boolean sansPersonnage;
+
+   private static PlayerSkin skinPersonnage(java.util.UUID joueur) {
+      if (sansPersonnage) {
+         return null;
+      }
+
+      try {
+         if (skinPour == null) {
+            skinPour = Class.forName("fr.citizen.personnage.client.ClientHooks").getMethod("skinPour", java.util.UUID.class);
+         }
+
+         return skinPour.invoke(null, joueur) instanceof PlayerSkin s ? s : null;
+      } catch (ClassNotFoundException | NoSuchMethodException e) {
+         sansPersonnage = true;
+         return null;
+      } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+         return null;
+      }
    }
 
    @Override

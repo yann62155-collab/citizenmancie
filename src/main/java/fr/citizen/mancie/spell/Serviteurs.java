@@ -110,7 +110,7 @@ public final class Serviteurs {
    }
 
    /** Ce qu'un héros garde de celui dont il porte le visage. */
-   public record Heros(String nom, GameProfile profil, List<String> sorts, boolean primordial) {
+   public record Heros(String nom, String nomRp, UUID id, GameProfile profil, List<String> sorts, boolean primordial) {
    }
 
    // ------------------------------------------------------------ invocation
@@ -159,8 +159,11 @@ public final class Serviteurs {
 
    /** Écho d'un joueur : son visage, une armure et une lame de légende, et ses sorts s'il en a. */
    public static Zombie invoquerHeros(ServerPlayer maitre, Vec3 pos, int duree, Heros h) {
-      ResolvableProfile profil = h.profil() != null ? new ResolvableProfile(h.profil()) : new ResolvableProfile(Optional.of(h.nom()), Optional.empty(), new PropertyMap());
-      Component nom = Component.literal("⚔ " + h.nom() + (h.primordial() ? " le Primordial" : "") + " ⚔").withColor(h.primordial() ? 0xFFD060 : 0xC8FFD0);
+      ResolvableProfile profil = h.profil() != null
+         ? new ResolvableProfile(h.profil())
+         : new ResolvableProfile(Optional.of(h.nom()), Optional.ofNullable(h.id()), new PropertyMap());
+      String affiche = h.nomRp() != null ? h.nomRp() : h.nom();
+      Component nom = Component.literal("⚔ " + affiche + (h.primordial() ? " le Primordial" : "") + " ⚔").withColor(h.primordial() ? 0xFFD060 : 0xC8FFD0);
       Zombie z = creer(maitre, pos, duree, profil, nom, h);
       if (z == null) {
          return null;

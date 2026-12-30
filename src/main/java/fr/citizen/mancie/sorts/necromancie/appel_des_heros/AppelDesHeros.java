@@ -17,7 +17,10 @@ import fr.citizen.mancie.spell.Spell;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -54,7 +57,12 @@ public final class AppelDesHeros extends Spell {
    protected boolean lancer(ServerPlayer p) {
       List<String> pris = Choix.pris(p);
       if (pris == null) {
-         Choix.proposer(p, this.id(), "☠ Appel des héros déchus ☠", joueurs(p), 2);
+         List<String> options = new ArrayList<>();
+         connus(p).forEach((nom, id) -> {
+            String rp = nomRp(p.server, id);
+            options.add(rp != null ? nom + " — " + rp : nom);
+         });
+         Choix.proposer(p, this.id(), "☠ Appel des héros déchus ☠", options, 2);
          return false;
       }
 
@@ -62,8 +70,10 @@ public final class AppelDesHeros extends Spell {
       Repere r = Repere.de(p);
       Vec3 o = p.position();
       List<Serviteurs.Heros> heros = new ArrayList<>();
-      for (String nom : pris) {
-         heros.add(heros(p.server, nom));
+      Map<String, UUID> connus = connus(p);
+      for (String choix : pris) {
+         String nom = choix.split(" — ")[0];
+         heros.add(heros(p.server, nom, connus.get(nom)));
       }
 
       lvl.setWeatherParameters(0, DUREE + 600, true, true);
@@ -88,7 +98,7 @@ public final class AppelDesHeros extends Spell {
             if (Serviteurs.invoquerHeros(p, at, DUREE, h) != null) {
                lvl.sendParticles(ParticleTypes.SOUL, at.x, at.y + 1.0, at.z, 40, 0.5, 1.0, 0.5, 0.08);
                lvl.sendParticles(ParticleTypes.SCULK_SOUL, at.x, at.y + 0.3, at.z, 30, 1.0, 0.2, 1.0, 0.05);
-               p.sendSystemMessage(Component.literal("☠ L'écho de " + h.nom() + " se lève" + (h.primordial() ? ", avec la puissance des primordiaux." : ".")).withColor(this.mancie().rgb()));
+               p.sendSystemMessage(Component.literal("☠ L'écho de " + (h.nomRp() != null ? h.nomRp() : h.nom()) + " se lève" + (h.primordial() ? ", avec la puissance des primordiaux." : ".")).withColor(this.mancie().rgb()));
             }
          });
       }
@@ -99,22 +109,42 @@ public final class AppelDesHeros extends Spell {
       return true;
    }
 
-   private static Serviteurs.Heros heros(MinecraftServer server, String nom) {
+   private static Serviteurs.Heros heros(MinecraftServer server, String nom, UUID id) {
       ServerPlayer modele = server.getPlayerList().getPlayerByName(nom);
       if (modele == null) {
-         return new Serviteurs.Heros(nom, null, List.of(), false);
+         return new Serviteurs.Heros(nom, nomRp(server, id), id, null, List.of(), false);
       }
 
       MancieData d = modele.getData(ModAttachments.DATA);
-      return new Serviteurs.Heros(modele.getGameProfile().getName(), modele.getGameProfile(), d.spells(), ManaSystem.primordial(modele, d));
+      UUID uid = modele.getUUID();
+      return new Serviteurs.Heros(modele.getGameProfile().getName(), nomRp(server, uid), uid, modele.getGameProfile(), d.spells(), ManaSystem.primordial(modele, d));
    }
 
-   /** Joueurs connectés, puis ceux déjà venus sur le serveur. */
-   private static List<String> joueurs(ServerPlayer p) {
-      List<String> l = new ArrayList<>();
+   /** « Prénom Nom » du personnage Citizen Personnage du joueur, ou null. */
+   private static String nomRp(MinecraftServer server, UUID id) {
+      if (id == null) {
+         return null;
+      }
+
+      try {
+         Object r = Class.forName("fr.citizen.personnage.api.PersonnageAPI").getMethod("nom", MinecraftServer.class, UUID.class).invoke(null, server, id);
+         if (r instanceof String[] n && n.length == 2) {
+            String s = ((n[0] == null ? "" : n[0]) + " " + (n[1] == null ? "" : n[1])).trim();
+            return s.isEmpty() ? null : s;
+         }
+      } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+         // Citizen Personnage absent : on garde le pseudo.
+      }
+
+      return null;
+   }
+
+   /** Joueurs connectés, puis ceux déjà venus sur le serveur, avec leur identifiant. */
+   private static Map<String, UUID> connus(ServerPlayer p) {
+      Map<String, UUID> l = new LinkedHashMap<>();
       for (ServerPlayer q : p.server.getPlayerList().getPlayers()) {
          if (q != p) {
-            l.add(q.getGameProfile().getName());
+            l.put(q.getGameProfile().getName(), q.getUUID());
          }
       }
 
@@ -122,10 +152,10 @@ public final class AppelDesHeros extends Spell {
          Path cache = p.server.getServerDirectory().resolve("usercache.json");
          if (Files.isRegularFile(cache)) {
             for (JsonElement e : JsonParser.parseString(Files.readString(cache)).getAsJsonArray()) {
-               if (e instanceof JsonObject o && o.has("name")) {
+               if (e instanceof JsonObject o && o.has("name") && o.has("uuid") && l.size() < 120) {
                   String n = o.get("name").getAsString();
-                  if (!l.contains(n) && !n.equalsIgnoreCase(p.getGameProfile().getName()) && l.size() < 120) {
-                     l.add(n);
+                  if (!n.equalsIgnoreCase(p.getGameProfile().getName())) {
+                     l.putIfAbsent(n, UUID.fromString(o.get("uuid").getAsString()));
                   }
                }
             }
