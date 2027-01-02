@@ -1,7 +1,5 @@
 package fr.citizen.mancie.spell;
 
-import com.mojang.authlib.GameProfile;
-import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import fr.citizen.mancie.CitizenMancie;
@@ -57,7 +55,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
@@ -111,7 +108,28 @@ public final class Serviteurs {
     * Ce qu'un héros garde du personnage qu'il imite : son nom, son apparence (Citizen Personnage), le compte du joueur,
     * ses sorts, et sa force et sa vie quand on les connaît (personnage joué par un joueur connecté).
     */
-   public record Heros(String nom, UUID compte, String apparence, GameProfile profil, List<String> sorts, Mancie primordiale, double vie, double force, double armure, double solidite) {
+   public record Heros(String nom, UUID compte, String apparence, List<String> sorts, Mancie primordiale, double vie, double force, double armure, double solidite) {
+   }
+
+   private static int catalogue = -2;
+
+   /** Nombre de skins du catalogue de Citizen Personnage (0 si le mod manque). */
+   public static int catalogue() {
+      if (catalogue == -2) {
+         try {
+            catalogue = Class.forName("fr.citizen.personnage.SkinCatalog").getField("COUNT").getInt(null);
+         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            catalogue = 0;
+         }
+      }
+
+      return catalogue;
+   }
+
+   /** Tête, corps et jambes pris au hasard dans le catalogue de Citizen Personnage : « t,c,j ». */
+   public static String piecesAleatoires(net.minecraft.util.RandomSource r) {
+      int n = catalogue();
+      return n <= 0 ? "" : r.nextInt(n) + "," + r.nextInt(n) + "," + r.nextInt(n);
    }
 
    // ------------------------------------------------------------ invocation
@@ -147,8 +165,13 @@ public final class Serviteurs {
    /** fort : mort de la horde, en armure de fer, 1000 points de vie et des coups bien plus lourds. */
    public static Mort invoquer(ServerPlayer maitre, Vec3 pos, int duree, boolean fort) {
       Mort z = creer(maitre, pos, duree, nomAleatoire(maitre.getRandom()), null);
-      if (z != null && fort) {
+      if (z != null) {
          z.modele(UUID.randomUUID());
+         String pieces = piecesAleatoires(maitre.getRandom());
+         z.apparence(pieces.isEmpty() ? "" : pieces + ",0");
+      }
+
+      if (z != null && fort) {
          attribut(z, Attributes.MAX_HEALTH, 1000.0);
          z.setHealth(1000.0F);
          attribut(z, Attributes.ATTACK_DAMAGE, 12.0);
@@ -165,7 +188,6 @@ public final class Serviteurs {
 
          ajouter(maitre, z);
       } else if (z != null) {
-         z.modele(UUID.randomUUID());
          Item[] armes = {Items.IRON_SWORD, Items.STONE_SWORD, Items.IRON_AXE, Items.STONE_AXE, Items.AIR};
          Item arme = armes[maitre.getRandom().nextInt(armes.length)];
          if (arme != Items.AIR) {
@@ -193,23 +215,6 @@ public final class Serviteurs {
 
       z.modele(h.compte());
       z.apparence(h.apparence());
-      // Le skin Minecraft du joueur, pour les personnages qui le gardent : porté par une tête qu'on ne dessine pas.
-      ResolvableProfile profil = h.profil() != null
-         ? new ResolvableProfile(h.profil())
-         : new ResolvableProfile(Optional.empty(), Optional.ofNullable(h.compte()), new PropertyMap());
-      ItemStack tete = new ItemStack(Items.PLAYER_HEAD);
-      tete.set(DataComponents.PROFILE, profil);
-      z.setItemSlot(EquipmentSlot.HEAD, tete);
-      if ((h.profil() == null || h.profil().getProperties().isEmpty()) && h.compte() != null) {
-         profil.resolve().thenAccept(complet -> maitre.server.execute(() -> {
-            if (z.isAlive()) {
-               ItemStack t = new ItemStack(Items.PLAYER_HEAD);
-               t.set(DataComponents.PROFILE, complet);
-               z.setItemSlot(EquipmentSlot.HEAD, t);
-            }
-         }));
-      }
-
       ServerLevel lvl = maitre.serverLevel();
       double vie = Math.max(h.vie(), prim ? 100.0 : 60.0);
       attribut(z, Attributes.MAX_HEALTH, vie);
@@ -383,14 +388,14 @@ public final class Serviteurs {
 
    // ------------------------------------------------------------ comportement
 
+   /**
+    * Cibles et suivi du maître. Le combat reste celui du mort : l'attaque de base, ou celle d'Epic Fight quand il est
+    * installé (il remplace l'attaque de base par ses animations d'armes).
+    */
    private static void appliquer(Mort z) {
-      z.buts().removeAllGoals(g -> true);
       z.cibles().removeAllGoals(g -> true);
-      z.buts().addGoal(0, new FloatGoal(z));
-      z.buts().addGoal(2, new MeleeAttackGoal(z, 1.15, true));
+      z.buts().removeAllGoals(g -> g instanceof Suivre);
       z.buts().addGoal(5, new Suivre(z));
-      z.buts().addGoal(8, new LookAtPlayerGoal(z, Player.class, 8.0F));
-      z.buts().addGoal(8, new RandomLookAroundGoal(z));
       z.cibles().addGoal(1, new Defendre(z));
       z.cibles().addGoal(2, new NearestAttackableTargetGoal<>(z, LivingEntity.class, 5, false, false, e -> cible(z, e, false)));
    }

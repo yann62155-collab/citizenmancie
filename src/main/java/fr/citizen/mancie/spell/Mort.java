@@ -25,6 +25,14 @@ public class Mort extends PathfinderMob {
       this.setPersistenceRequired();
    }
 
+   @Override
+   protected void registerGoals() {
+      this.goalSelector.addGoal(0, new net.minecraft.world.entity.ai.goal.FloatGoal(this));
+      this.goalSelector.addGoal(2, new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(this, 1.15, true));
+      this.goalSelector.addGoal(8, new net.minecraft.world.entity.ai.goal.LookAtPlayerGoal(this, net.minecraft.world.entity.player.Player.class, 8.0F));
+      this.goalSelector.addGoal(8, new net.minecraft.world.entity.ai.goal.RandomLookAroundGoal(this));
+   }
+
    public static AttributeSupplier.Builder attributs() {
       return Monster.createMonsterAttributes()
          .add(Attributes.MAX_HEALTH, 24.0)

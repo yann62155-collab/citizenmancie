@@ -149,7 +149,20 @@ public final class AppelDesHeros extends Spell {
       boolean joue = perso == null || c.index() == actif;
       UUID cle = joue ? c.compte() : idPerso(server, c.compte(), c.index());
       String nom = perso != null && nomDe(perso) != null ? nomDe(perso) : c.pseudo();
-      String apparence = perso == null ? "" : entier(perso, "tete") + "," + entier(perso, "corps") + "," + entier(perso, "jambes") + "," + (joue ? 1 : 0);
+      // Seulement des skins de Citizen Personnage : un personnage qui garde son skin Minecraft prend des pièces du
+      // catalogue (toujours les mêmes pour lui). Un skin importé n'est connu des joueurs que pour le personnage joué.
+      String secours = Serviteurs.piecesAleatoires(net.minecraft.util.RandomSource.create((cle != null ? cle : c.compte()).getMostSignificantBits() ^ c.index()));
+      int t = perso == null ? -1 : entier(perso, "tete");
+      int co = perso == null ? -1 : entier(perso, "corps");
+      int ja = perso == null ? -1 : entier(perso, "jambes");
+      String apparence;
+      if (t >= 0 && co >= 0 && ja >= 0) {
+         apparence = t + "," + co + "," + ja + ",0";
+      } else if (t == -2 && joue && !secours.isEmpty()) {
+         apparence = "-2,-2,-2,1," + secours;
+      } else {
+         apparence = secours.isEmpty() ? "" : secours + ",0";
+      }
       Mancie prim = cle == null ? null : FactionBridge.primordiale(cle);
       List<String> sorts = new ArrayList<>();
       double vie = 0.0;
@@ -172,7 +185,7 @@ public final class AppelDesHeros extends Spell {
          }
       }
 
-      return new Serviteurs.Heros(nom, c.compte(), apparence, sp != null ? sp.getGameProfile() : null, sorts, prim, vie, force, armure, solidite);
+      return new Serviteurs.Heros(nom, c.compte(), apparence, sorts, prim, vie, force, armure, solidite);
    }
 
    /** Valeur d'un attribut sans ce que donnent l'arme et l'armure portées (le héros a les siennes). */
