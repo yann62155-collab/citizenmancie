@@ -12,5 +12,13 @@
   "key.citizenmancie.raccourci.9": "Spell shortcut 9",
   "key.citizenmancie.raccourci.10": "Spell shortcut 10",
   "key.citizenmancie.ordres": "Orders to servants (Shift: who to attack)",
-  "entity.citizenmancie.mort": "Undead"
+  "entity.citizenmancie.mort": "Undead",
+  "item.citizenmancie.aura_pyromancie": "Hand aura — Pyromancie",
+  "item.citizenmancie.aura_luminomancie": "Hand aura — Luminomancie",
+  "item.citizenmancie.aura_hematomancie": "Hand aura — Hématomancie",
+  "item.citizenmancie.aura_furynocturne": "Hand aura — Furie Nocturne",
+  "item.citizenmancie.aura_dragonblanc": "Hand aura — Dragon Blanc",
+  "item.citizenmancie.aura_dragonnoir": "Hand aura — Dragon Noir",
+  "item.citizenmancie.aura_arcanes": "Hand aura — Arcanes",
+  "item.citizenmancie.aura_necromancie": "Hand aura — Nécromancie"
 }

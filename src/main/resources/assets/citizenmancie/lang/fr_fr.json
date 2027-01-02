@@ -12,5 +12,13 @@
   "key.citizenmancie.raccourci.9": "Raccourci de sort 9",
   "key.citizenmancie.raccourci.10": "Raccourci de sort 10",
   "key.citizenmancie.ordres": "Ordres aux serviteurs (Maj : qui attaquer)",
-  "entity.citizenmancie.mort": "Mort"
+  "entity.citizenmancie.mort": "Mort",
+  "item.citizenmancie.aura_pyromancie": "Aura des mains — Pyromancie",
+  "item.citizenmancie.aura_luminomancie": "Aura des mains — Luminomancie",
+  "item.citizenmancie.aura_hematomancie": "Aura des mains — Hématomancie",
+  "item.citizenmancie.aura_furynocturne": "Aura des mains — Furie Nocturne",
+  "item.citizenmancie.aura_dragonblanc": "Aura des mains — Dragon Blanc",
+  "item.citizenmancie.aura_dragonnoir": "Aura des mains — Dragon Noir",
+  "item.citizenmancie.aura_arcanes": "Aura des mains — Arcanes",
+  "item.citizenmancie.aura_necromancie": "Aura des mains — Nécromancie"
 }

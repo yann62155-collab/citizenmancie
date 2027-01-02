@@ -91,6 +91,7 @@ public final class SpellCaster {
       }
 
       SpellAura.tick(p);
+      AuraMains.tick(p);
    }
 
    public static void connexion(ServerPlayer p) {

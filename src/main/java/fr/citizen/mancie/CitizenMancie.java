@@ -16,6 +16,7 @@ public class CitizenMancie {
    public CitizenMancie(IEventBus modBus) {
       ModAttachments.ATTACHMENTS.register(modBus);
       fr.citizen.mancie.spell.ModEntites.register(modBus);
+      fr.citizen.mancie.spell.AuraMains.register(modBus);
       modBus.addListener(ModNetwork::register);
       Sorts.charger();
    }

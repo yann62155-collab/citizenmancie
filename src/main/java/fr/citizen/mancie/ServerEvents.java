@@ -30,6 +30,7 @@ public final class ServerEvents {
       MancieCommands.register(event.getDispatcher());
       fr.citizen.mancie.spell.Portes.commande(event.getDispatcher());
       fr.citizen.mancie.spell.Serviteurs.commande(event.getDispatcher());
+      fr.citizen.mancie.spell.AuraMains.commande(event.getDispatcher());
    }
 
    @SubscribeEvent
